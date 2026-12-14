@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1B4FD8">
+<meta name="theme-color" content="#0A7A55">
 <script>try{var __t=localStorage.getItem("theme")||"light";if(__t!=="auto")document.documentElement.setAttribute("data-theme",__t)}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="관리점검">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<link rel="icon" type="image/png" href="icon-192.png?v=2">
-<link rel="manifest" href="manifest.json?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="icon" type="image/png" href="icon-192.png?v=3">
+<link rel="manifest" href="manifest.json?v=3">
 <title>건축물관리점검 관리</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=Noto+Sans+KR:wght@400;700&display=swap">
@@ -25,20 +25,20 @@
 :root {
   --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --bg: #EEF1F5; --surface: #FFFFFF; --surface2: #F5F7FA; --ink: #141C28; --ink2: #4B586C; --mute: #6F7C91;
-  --line: #D9DFE8; --line2: #E8ECF2; --accent: #1B4FD8; --accent-bg: #E6EDFD; --on: #FFFFFF;
+  --line: #D9DFE8; --line2: #E8ECF2; --accent: #0A7A55; --accent-bg: #E2F4EC; --on: #FFFFFF;
   --ok: #0B7A4B; --ok-bg: #E3F4EB; --warn: #9A5B00; --warn-bg: #FFF1D6; --bad: #B42318; --bad-bg: #FDE7E4;
   --paper: #FFFFFF; --paper-ink: #000000; --paper-line: #000000; --paper-mute: #555555;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0D1219; --surface: #151C26; --surface2: #1A222E; --ink: #E6EBF3; --ink2: #A2AEC2; --mute: #8794A8;
-    --line: #283242; --line2: #202A38; --accent: #7EA3FF; --accent-bg: #1B2A4D; --on: #0B1118;
+    --line: #283242; --line2: #202A38; --accent: #5CD0A2; --accent-bg: #14382B; --on: #0B1118;
     --ok: #4CC38A; --ok-bg: #12291F; --warn: #F2B24A; --warn-bg: #33270F; --bad: #FF8A80; --bad-bg: #3A1B19; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0D1219; --surface: #151C26; --surface2: #1A222E; --ink: #E6EBF3; --ink2: #A2AEC2; --mute: #8794A8;
-  --line: #283242; --line2: #202A38; --accent: #7EA3FF; --accent-bg: #1B2A4D; --on: #0B1118;
+  --line: #283242; --line2: #202A38; --accent: #5CD0A2; --accent-bg: #14382B; --on: #0B1118;
   --ok: #4CC38A; --ok-bg: #12291F; --warn: #F2B24A; --warn-bg: #33270F; --bad: #FF8A80; --bad-bg: #3A1B19; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -243,13 +243,13 @@ textarea { min-height: 70px; resize: vertical; }
 .cv-sg { left: 36px; top: 328px; right: 0; display: flex; gap: 0; text-align: left; line-height: 1.15; font-size: 16px; } .cv-sg > span:first-child { width: 183px; padding-top: 4px; } .cv-sg > span:last-child { position: relative; }
 .cv-to { right: 16px; top: 420px; font-weight: 700; font-size: 17px; }
 /* ===== 업무 시스템 스타일 (사이드 메뉴 · 카드 · 요약 타일) ===== */
-:root { --bg: #F2F4F8; --line: #E3E7EE; --line2: #ECEFF4; --surface2: #F7F8FB; --accent: #2150E0; --accent-bg: #E9EFFE; --nav: #0E1A33; --nav2: #16264A; --sh1: 0 1px 2px rgba(16,24,40,.05); --sh2: 0 1px 2px rgba(16,24,40,.04), 0 6px 20px rgba(16,24,40,.05); --r: 14px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0A0F17; --line: #243044; --line2: #1D2736; --surface2: #18202C; --accent: #7EA3FF; --accent-bg: #1B2A4D; --sh1: none; --sh2: none; } }
-:root[data-theme="dark"] { --bg: #0A0F17; --line: #243044; --line2: #1D2736; --surface2: #18202C; --accent: #7EA3FF; --accent-bg: #1B2A4D; --sh1: none; --sh2: none; }
+:root { --bg: #F2F4F8; --line: #E3E7EE; --line2: #ECEFF4; --surface2: #F7F8FB; --accent: #0A8A63; --accent-bg: #E4F6EE; --nav: #0B2A20; --nav2: #123A2C; --sh1: 0 1px 2px rgba(16,24,40,.05); --sh2: 0 1px 2px rgba(16,24,40,.04), 0 6px 20px rgba(16,24,40,.05); --r: 14px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0A0F17; --line: #243044; --line2: #1D2736; --surface2: #18202C; --accent: #5CD0A2; --accent-bg: #14382B; --sh1: none; --sh2: none; } }
+:root[data-theme="dark"] { --bg: #0A0F17; --line: #243044; --line2: #1D2736; --surface2: #18202C; --accent: #5CD0A2; --accent-bg: #14382B; --sh1: none; --sh2: none; }
 body { padding-block: 0 64px; }
 .side { background: var(--surface); color: var(--ink); border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 12px; padding: 22px 20px 18px; }
-.brand .lg { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #4C7CFF, #2150E0); display: grid; place-items: center; flex: none; box-shadow: 0 4px 12px rgba(33,80,224,.45); }
+.brand .lg { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #2FBF8A, #0A8A63); display: grid; place-items: center; flex: none; box-shadow: 0 4px 12px rgba(10,138,99,.45); }
 .brand .lg svg { width: 21px; height: 21px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .brand b { display: block; font-size: 15px; letter-spacing: -.01em; line-height: 1.25; }
 .brand span { display: block; font-size: 11px; color: var(--mute); margin-top: 2px; }
@@ -285,7 +285,7 @@ body { padding-block: 0 64px; }
 .card > h2 { font-size: 16px; margin-bottom: 14px; letter-spacing: -.01em; }
 .btn { border-radius: 10px; min-height: 36px; padding: 7px 14px; font-weight: 500; box-shadow: var(--sh1); transition: background .15s, border-color .15s; }
 .btn:hover { background: var(--surface2); border-color: #C5CCD9; }
-.btn.pri { box-shadow: 0 2px 8px rgba(33,80,224,.3); } .btn.pri:hover { background: #1A43C2; }
+.btn.pri { box-shadow: 0 2px 8px rgba(10,138,99,.3); } .btn.pri:hover { background: #1A43C2; }
 .btn.sm { min-height: 30px; border-radius: 8px; }
 input[type="text"], input[type="date"], select, textarea { border-radius: 10px; min-height: 40px; padding: 8px 12px; background: var(--surface); }
 input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
@@ -318,7 +318,7 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--acce
 .dtabs { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 5px; gap: 4px; box-shadow: var(--sh1); margin: 4px 0 16px; width: fit-content; max-width: 100%; }
 .dtabs .tab { color: var(--ink2); min-height: 38px; padding: 0 16px; border-radius: 9px; font-size: 13.5px; flex: none; flex-direction: row; box-shadow: none; }
 .dtabs .tab:hover { background: var(--surface2); color: var(--ink); }
-.dtabs .tab[aria-current="true"] { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(33,80,224,.3); font-weight: 600; }
+.dtabs .tab[aria-current="true"] { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(10,138,99,.3); font-weight: 600; }
 @media (max-width: 1023px) { .side .dtabs, .dtabs { position: static; background: var(--surface); backdrop-filter: none; border: 1px solid var(--line); padding: 5px; overflow-x: auto; justify-content: flex-start; } }
 .st { padding: 12px 0; }
 .dot { width: 22px; height: 22px; }
@@ -805,7 +805,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function emptyHTML(msg) { return '<div class="card empty"><h2>' + msg[0] + "</h2><p>" + msg[1] + '</p><button type="button" class="btn pri" data-act="newp">새 용역 등록</button></div>'; }
 
   /* ---- 진행현황 ---- */
-  var SG = [["quote", "견적·계약", "#2150E0"], ["prep", "착수 준비", "#7A5AF8"], ["report", "점검·보고서", "#F79009"], ["close", "제출·마무리", "#0E9384"], ["done", "완료", "#0B7A4B"]];
+  var SG = [["quote", "견적·계약", "#0A8A63"], ["prep", "착수 준비", "#7A5AF8"], ["report", "점검·보고서", "#F79009"], ["close", "제출·마무리", "#0E9384"], ["done", "완료", "#667085"]];
   function cardHTML(p, k) {
     return '<button type="button" class="pc" data-act="open" data-id="' + p.id + '" data-back="board"><span class="pn">' + (esc(p.name) || "용역명 없음") + '</span><span class="pm">' + (esc(p.client) || "관리주체 미입력") + (p.area ? " · " + areaTxt(num(p.area)) + "㎡" : "") +
       (k.a.total != null ? " · " + won(k.a.total) + "원" : "") + '</span><span class="pa">' + esc(k.next) + '</span><span class="chips">' + chipsHTML(k.chips) + "</span></button>";
@@ -839,10 +839,10 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var noData = ps.filter(function (x) { return x.p.contractedAt && !x.p.dataAt && !x.k.done; }).length, noLife = ps.filter(function (x) { return x.p.submitAt && !x.p.lifeAt; }).length;
     var h = '<div class="bar"><button type="button" class="btn pri" data-act="newp">새 용역 등록</button><a class="btn" href="' + CALC_URL + '" target="_blank" rel="noopener">건축사회 대가기준 계산기</a><span class="sp"></span><label class="note"><input type="checkbox" data-s="showDone"' + (S.showDone ? " checked" : "") + '> 완료 건 모두 보기</label></div>' +
       '<div class="tiles">' +
-      '<div class="tile' + (od ? " bad" : "") + '">' + sparkSVG(mo.map(function (x) { return x.n; }), od ? "#D92D20" : "#2150E0") + '<div class="l">보고기한 7일 이내·초과</div><div class="v">' + od + '건</div><div class="s">점검을 마친 날부터 ' + c.dueDays + '일 이내 보고</div></div>' +
+      '<div class="tile' + (od ? " bad" : "") + '">' + sparkSVG(mo.map(function (x) { return x.n; }), od ? "#D92D20" : "#0A8A63") + '<div class="l">보고기한 7일 이내·초과</div><div class="v">' + od + '건</div><div class="s">점검을 마친 날부터 ' + c.dueDays + '일 이내 보고</div></div>' +
       '<div class="tile">' + sparkSVG(mo.map(function (x) { return x.amt; }), "#F79009") + '<div class="l">입금 대기 (계약 후)</div><div class="v">' + wait.length + '건</div><div class="s">' + won(waitAmt) + '원</div></div>' +
       '<div class="tile">' + sparkSVG(mo.map(function (x) { return x.n; }), "#7A5AF8") + '<div class="l">자료 미수령</div><div class="v">' + noData + '건</div><div class="s">계약 후 도면·자료를 아직 받지 못함</div></div>' +
-      '<div class="tile' + (noLife ? " bad" : "") + '">' + sparkSVG(mo.map(function (x) { return x.n; }), "#0B7A4B") + '<div class="l">생애이력 미입력</div><div class="v">' + noLife + '건</div><div class="s">보고서 제출 후 입력 필요</div></div></div>';
+      '<div class="tile' + (noLife ? " bad" : "") + '">' + sparkSVG(mo.map(function (x) { return x.n; }), "#667085") + '<div class="l">생애이력 미입력</div><div class="v">' + noLife + '건</div><div class="s">보고서 제출 후 입력 필요</div></div></div>';
     var sgv = SG.map(function (g) { return { c: g[2], l: g[1], v: ps.filter(function (x) { return x.k.stage === g[0]; }).length }; });
     var mTot = mo.reduce(function (a, x) { return a + x.amt; }, 0);
     h += '<div class="dash"><section class="card"><h2>월별 계약 용역비 <small>최근 6개월 · 합계 ' + won(mTot) + '원 (공급가액)</small></h2>' + barsSVG(mo) + '</section>' +
