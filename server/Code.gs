@@ -207,8 +207,27 @@ function bldInfo(token, pk) {
   const a = auth_(token); if (!a.ok) return a;
   return bldInfoCore_(pk);
 }
-// 편집기에서 실행: 권한 허용 + 인증키 확인 (센타프라자 고유번호로 시험 조회)
-function testBld() { Logger.log(JSON.stringify(bldInfoCore_('1153011100-3-02770009'), null, 1)); }
+// 편집기에서 실행: 권한 허용 + 인증키 확인 (센타프라자 고유번호로 시험 조회 · 받은 항목 이름도 함께 표시)
+function testBld() {
+  const r = bldInfoCore_('1153011100-3-02770009');
+  if (!r.ok) { Logger.log(JSON.stringify(r)); return; }
+  const it = r.items[0] || {};
+  Logger.log('표제부 ' + r.items.length + '건 · 지역지구 ' + r.jijigu.length + '건 · 층별 ' + r.flr.length + '건');
+  Logger.log('표제부 항목: ' + JSON.stringify(it.raw));
+  Logger.log('지역지구 예: ' + JSON.stringify(r.jijigu.slice(0, 3)));
+  Logger.log('층별 예: ' + JSON.stringify(r.flr.slice(0, 2)));
+}
+function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg}
+  let res;
+  try { res = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); } catch (e) { return { msg: '조회 서버에 연결하지 못했습니다.' }; }
+  const txt = res.getContentText('UTF-8');
+  let j = null; try { j = JSON.parse(txt); } catch (e) {}
+  if (!j) { const m = txt.match(/<returnAuthMsg>([^<]+)<\/returnAuthMsg>|<resultMsg>([^<]+)<\/resultMsg>/); return { msg: m ? (m[1] || m[2]) : ('응답 오류 (HTTP ' + res.getResponseCode() + ')') }; }
+  const body = (j.response || {}).body || {}, head = (j.response || {}).header || {};
+  if (head.resultCode && head.resultCode !== '00') return { msg: head.resultMsg || head.resultCode };
+  let it = (body.items || {}).item; if (!it) return { items: [] }; if (!Array.isArray(it)) it = [it];
+  return { items: it };
+}
 function bldInfoCore_(pk) {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim();
   if (!key) return { ok: false, msg: '서버에 공공데이터 인증키가 없습니다. Apps Script 스크립트 속성에 DATA_GO_KR_KEY 를 넣어 주세요.' };
@@ -216,28 +235,23 @@ function bldInfoCore_(pk) {
   if (d.length !== 19) return { ok: false, msg: '고유번호는 숫자 19자리입니다. 예: 1153011100-3-02770009' };
   const q = { sigunguCd: d.slice(0, 5), bjdongCd: d.slice(5, 10), bun: d.slice(11, 15), ji: d.slice(15, 19) };
   const k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key);
-  const bases = ['https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo', 'https://apis.data.go.kr/1613000/BldRgstService_v2/getBrTitleInfo'];
+  const bases = ['https://apis.data.go.kr/1613000/BldRgstHubService/', 'https://apis.data.go.kr/1613000/BldRgstService_v2/'];
+  const url = function (base, op, plat, rows) { return base + op + '?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&platGbCd=' + plat + '&bun=' + q.bun + '&ji=' + q.ji + '&_type=json&numOfRows=' + rows + '&pageNo=1'; };
   let lastMsg = '';
   for (const base of bases) {
     for (const plat of ['0', '1']) {
-      const url = base + '?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&platGbCd=' + plat + '&bun=' + q.bun + '&ji=' + q.ji + '&_type=json&numOfRows=50&pageNo=1';
-      let res;
-      try { res = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); } catch (e) { lastMsg = '조회 서버에 연결하지 못했습니다.'; continue; }
-      const txt = res.getContentText('UTF-8');
-      let j = null; try { j = JSON.parse(txt); } catch (e) {}
-      if (!j) { const m = txt.match(/<returnAuthMsg>([^<]+)<\/returnAuthMsg>|<resultMsg>([^<]+)<\/resultMsg>/); lastMsg = m ? (m[1] || m[2]) : ('응답 오류 (HTTP ' + res.getResponseCode() + ')'); continue; }
-      const body = (j.response || {}).body || {}, head = (j.response || {}).header || {};
-      if (head.resultCode && head.resultCode !== '00') { lastMsg = head.resultMsg || head.resultCode; continue; }
-      let it = (body.items || {}).item; if (!it) continue; if (!Array.isArray(it)) it = [it];
-      const items = it.map(function (x) { return {
+      const t = bldFetch_(url(base, 'getBrTitleInfo', plat, 50));
+      if (t.msg) { lastMsg = t.msg; continue; }
+      if (!t.items.length) continue;
+      const items = t.items.map(function (x) { return {
         pk: String(x.mgmBldrgstPk || ''), kind: String(x.regstrKindCdNm || ''), main: String(x.mainAtchGbCdNm || ''),
         name: String(x.bldNm || '').trim(), dong: String(x.dongNm || '').trim(), plat: String(x.platPlc || '').trim(), road: String(x.newPlatPlc || '').trim(),
         use: String(x.mainPurpsCdNm || '').trim(), etc: String(x.etcPurps || '').trim(), area: Number(x.totArea) || 0,
         up: Number(x.grndFlrCnt) || 0, down: Number(x.ugrndFlrCnt) || 0, apr: String(x.useAprDay || '').trim(), strct: String(x.strctCdNm || '').trim(),
-        height: Number(x.heit) || 0, elev: Number(x.rideUseElvtCnt) || 0 }; });
-      return { ok: true, items: items };
+        height: Number(x.heit) || 0, elev: Number(x.rideUseElvtCnt) || 0, raw: x }; });
+      const jj = bldFetch_(url(base, 'getBrJijiguInfo', plat, 50)), fl = bldFetch_(url(base, 'getBrFlrOulnInfo', plat, 300));   // 실패해도 표제부는 돌려줌
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
 }
-
