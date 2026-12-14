@@ -1085,7 +1085,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       fldd("20년 경과 최초 정기점검", '<span class="chk2"><label><input type="checkbox" data-pf="firstCheck"' + (p.firstCheck ? " checked" : "") + '> 최초 정기점검' + (k.a && K && K.years != null ? " (경과 " + K.years + "년" + (K.years < 20 ? " · 20년 미만이라 해당없음" : "") + ")" : "") + "</label></span>") +
       fldd("선택 업무 (계약서 7.선택)", '<span class="chk2"><label><input type="checkbox" data-pf="optWork"' + (p.optWork ? " checked" : "") + '> 공작물 점검</label><label><input type="checkbox" data-pf="optDraw"' + (p.optDraw ? " checked" : "") + '> 현황 도서 작성</label><label><input type="checkbox" data-pf="optFinish"' + (p.optFinish ? " checked" : "") + '> 마감재 해체 및 복구</label></span>', "wide") + "</div>" +
       '<div class="dgrid">' + [["견적서 (갑지 + 산출서)", "quote-xlsx", "엑셀", "quote-pdf"], ["계약서", "ct-hwp", "한글", "ct-pdf"]].map(function (x) {
-        return '<div class="drow"><span class="dn">' + x[0] + '</span><button type="button" class="btn" data-act="' + x[1] + '"' + dis + ">" + x[2] + '</button><button type="button" class="btn pri" data-act="' + x[3] + '"' + dis + ">PDF</button></div>"; }).join("") + "</div>" +
+        return '<div class="drow"><span class="dn">' + x[0] + '</span><button type="button" class="btn" data-act="' + x[1] + '"' + dis + ">" + x[2] + '</button><button type="button" class="btn pri" data-act="' + x[3] + '"' + dis + ">PDF</button></div>"; }).join("") +
+        '<div class="drow"><span class="dn">대가 산출표 (건축사회 기준)</span><a class="btn" href="https://supervision.sira.or.kr/coast_7.php" target="_blank" rel="noopener">건축사회</a><button type="button" class="btn pri" data-act="fee-pdf"' + dis + ">PDF</button></div>" + "</div>" +
       '<p class="note" id="docnote" style="margin-top:8px">' + (S.gen ? esc(S.gen) : "견적서 날짜는 「견적 송부」일, 계약서 날짜는 「계약 체결」일이 들어갑니다(비어 있으면 오늘). 사용인감은 설정에서 등록하면 박영길 (인) 자리에 찍힙니다.") + "</p></section>";
     var SUP = Object.keys(p.sup || {}).map(function (id) { var x = p.sup[id]; x.id = id; return x; }).filter(function (x) { return !x.del; }).sort(function (a, b) { return (a.reqAt || "").localeCompare(b.reqAt || ""); });
     colL += '<section class="card o7"><div class="bar" style="margin:0"><h2>관리주체 확인 · 보완 요청</h2><span class="note">' + SUP.length + '회 · 미완료 ' + k.supOpenN + '건</span><span class="sp"></span><button type="button" class="btn sm pri" data-act="sup-add">보완 요청 추가</button></div>' +
@@ -1170,6 +1171,50 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function qTx(pos, t, fam, extra) {   /* pos: [기준x, 위, 높이, 정렬, 글자크기, 굵게] (A4 794px 기준) */
     var w = 600, x = pos[3] === "l" ? pos[0] : pos[3] === "r" ? pos[0] - w : pos[0] - w / 2;
     return '<div style="position:absolute;left:' + x + "px;top:" + (pos[1] - 1) + "px;width:" + w + "px;height:" + (pos[2] + 4) + "px;line-height:" + (pos[2] + 2) + "px;font-size:" + pos[4] + "px;font-weight:" + (pos[5] ? 700 : 400) + ";text-align:" + ({ l: "left", r: "right", c: "center" })[pos[3]] + ";white-space:nowrap;color:#000;font-family:" + fam + ";" + (extra || "") + '">' + esc(t) + "</div>";
+  }
+  /* ---- 대가 산출표 (서울특별시건축사회 대가기준 계산 방식 화면 그대로) ---- */
+  function feePages(p) {
+    var c = cfg(), K = calc(p, c), a = amounts(p, c), SAN = '"Noto Sans KR",sans-serif', w = function (n) { return n == null ? "-" : won(Math.round(n)); };
+    var dot = function (on) { return '<span style="display:inline-block;width:13px;height:13px;border-radius:50%;border:1.5px solid #333;vertical-align:-2px;margin-right:5px;' + 'position:relative">' + (on ? '<span style="position:absolute;left:2px;top:2px;width:6px;height:6px;border-radius:50%;background:#111"></span>' : "") + "</span>"; };
+    var box = function (on) { return '<span style="display:inline-block;width:13px;height:13px;border:1.5px solid #333;vertical-align:-2px;margin-right:5px;position:relative">' + (on ? '<span style="position:absolute;left:2px;top:2px;width:6px;height:6px;background:#111"></span>' : "") + "</span>"; };
+    var TH = "border:1px solid #888;background:#EEF2F0;padding:5px 9px;text-align:left;font-weight:700;width:150px;vertical-align:top", TD = "border:1px solid #888;padding:5px 9px;vertical-align:top", R = "text-align:right;white-space:nowrap";
+    var kind = p.ikind || "정기", ui = K ? K.ui : useIdx(p), ai = K ? K.ai : ageIdx(p), yrs = yearsOf(p), dt = baseDate(p);
+    var opt = function (list, sel, f) { return '<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:10px">' + list.map(function (x, i) { return '<div style="padding:1px 0' + (i === sel ? ";font-weight:700" : ";color:#555") + '">' + dot(i === sel) + esc(x[0]) + " (" + x[1].toFixed(2) + ")" + (f ? f(i) : "") + "</div>"; }).join("") + "</div>"; };
+    var crew = K ? K.rows.filter(function (r) { return r.n; }).map(function (r) { return '<div>' + esc(r.d) + " " + (Math.round(r.n * 1000) / 1000) + "명 × " + won(r.u) + "원 = " + w(r.amt) + "원</div>"; }).join("") : "";
+    var inRows = [
+      ["점검항목", IKIND.map(function (x) { return '<span style="margin-right:16px">' + dot(x[0] === kind) + esc(x[1]) + "</span>"; }).join("")],
+      ["대상건축물 추가옵션", '<span style="margin-right:16px">' + box(!!p.structAdd) + "구조안전</span>" + box(!!p.flatAdd) + "무량판 구조 강화점검"],
+      ["연면적", (num(p.area) != null ? num(p.area).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "-") + " ㎡"],
+      ["건축물 용도 (E)", opt(USE, ui)],
+      ["경과년수 (F)", opt(AGE, ai) + '<div style="margin-top:4px;font-size:11.5px;color:#444">사용승인일 ' + esc(p.approvedAt || "-") + " → 기준일 " + esc(dt) + (yrs != null ? " · " + yrs + "년" : "") + (p.ageOv !== "" && p.ageOv != null ? " (직접 선택)" : "") + "</div>"]
+    ].map(function (r) { return '<tr><th style="' + TH + '">' + r[0] + '</th><td style="' + TD + '">' + r[1] + "</td></tr>"; }).join("");
+    var calcRows = K ? [
+      ["직접인건비 (A)", crew, w(K.L)],
+      ["제경비 (B)", "직접인건비 × " + c.overhead + "%", w(K.B)],
+      ["기술료 (C)", "(직접인건비 + 제경비) × " + c.techFee + "%", w(K.C)],
+      ["직접경비 (D)", "", w(K.D)],
+      ["소계", "A + B + C + D", w(K.sum)],
+      ["합계", "(A + B + C + D) × E × F = " + w(K.sum) + " × " + (K.E != null ? K.E.toFixed(2) : "-") + " × " + (K.F != null ? K.F.toFixed(2) : "-"), '<b style="font-size:15px">' + w(K.total) + "</b>"]
+    ].map(function (r) { return '<tr><th style="' + TH + '">' + r[0] + '</th><td style="' + TD + '">' + r[1] + '</td><td style="' + TD + ";" + R + ';width:130px">' + r[2] + " 원</td></tr>"; }).join("") : '<tr><td style="' + TD + '">연면적을 입력하세요.</td></tr>';
+    var tr = Number(c.trunc) || 1, ov = num(p.feeIncl) != null;
+    var res = [["용역비 (" + (tr >= 1000 ? won(tr) + "원 미만 절사" : "공급가액") + ")", K ? w(K.fee) : "-"]].concat(ov ? [["협의 금액 적용 공급가액", w(a.fee)]] : []).concat([["부가가치세 (" + c.vat + "%)", w(a.vat)], ["계약금액 (VAT 포함" + (ov ? ", 협의 금액" : ", " + (tr >= 1000 ? won(tr) + "원 미만 절사" : "")) + ")", w(a.total)]])
+      .map(function (r, i, arr) { var last = i === arr.length - 1; return '<tr><th style="' + TH + ';width:auto">' + r[0] + '</th><td style="' + TD + ";" + R + ';width:170px' + (last ? ";font-weight:700;font-size:15px;background:#F6FBF8" : "") + '">' + r[1] + " 원</td></tr>"; }).join("");
+    var cp = c.company || {};
+    var h = '<div style="position:absolute;inset:0;padding:60px 64px 0;font-family:' + SAN + ';font-size:12.5px;line-height:1.5;color:#111">' +
+      '<div style="text-align:center;font-size:22px;font-weight:700;letter-spacing:2px">건축물관리점검 용역 대가 산출표</div>' +
+      '<div style="text-align:center;font-size:12px;color:#444;margin:4px 0 18px">서울특별시건축사회 건축물관리점검 대가기준 계산 방식에 따른 산출</div>' +
+      '<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr><th style="' + TH + '">용역명</th><td style="' + TD + '">' + esc(p.name || "-") + '</td></tr><tr><th style="' + TH + '">대지위치</th><td style="' + TD + '">' + esc(p.site || "-") + (p.bld ? " · " + esc(p.bld) : "") + "</td></tr></table>" +
+      '<div style="font-weight:700;margin:0 0 5px">1. 입력 조건</div><table style="width:100%;border-collapse:collapse;margin-bottom:14px">' + inRows + "</table>" +
+      '<div style="font-weight:700;margin:0 0 5px">2. 대가 산출</div><table style="width:100%;border-collapse:collapse;margin-bottom:10px">' + calcRows + "</table>" +
+      '<table style="width:62%;margin-left:auto;border-collapse:collapse">' + res + "</table>" +
+      '<div style="margin-top:18px;font-size:11px;color:#555;border-top:1px solid #bbb;padding-top:8px">산출 근거: 서울특별시건축사회 대가기준 계산기 (supervision.sira.or.kr/coast_7.php)와 같은 산식 · 직접인건비 단가 책임자 ' + won(c.wage.lead) + "원, 기술자 " + won(c.wage.tech) + '원 (설정값)<div style="display:flex;justify-content:space-between;margin-top:4px"><span>산출일 ' + esc(today()) + "</span><span>" + esc(cp.cname || "") + "</span></div></div></div>";
+    return [h];
+  }
+  async function makeFeePdf(id) {
+    var p = get("p", id); if (!p || !pdfGuard()) return;
+    if (!calc(p)) return toast("연면적을 먼저 입력하세요.");
+    await runPdf(async function () { var pg = feePages(p); await document.fonts.ready; await document.fonts.load('400 14px "Noto Sans KR"', pg.join("")).catch(function () {}); await document.fonts.load('700 14px "Noto Sans KR"', "대가 산출표").catch(function () {});
+      await pdfFromPages(pg, "대가산출표_" + safe(p.name) + ".pdf", "대가 산출표"); });
   }
   function quotePages(p) {
     var v = quoteVals(p), K = v.K, A = window.QPOS.a, B = window.QPOS.b, SER = '"Noto Serif KR",serif', SAN = '"Noto Sans KR",sans-serif', dt = pd(v.d);
@@ -1372,6 +1417,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (a === "sup-del") { S.confirmDel = "s" + id; return render(); }
     if (a === "sup-del-yes") { edit("p", S.sel, setPath({}, "sup." + id + ".del", true), 0); S.confirmDel = null; return render(); }
     if (a === "quote-pdf") { flushAll(); return makeQuotePdf(S.sel); }
+    if (a === "fee-pdf") { flushAll(); return makeFeePdf(S.sel); }
     if (a === "quote-xlsx") { flushAll(); return makeQuoteXlsx(S.sel); }
     if (a === "ct-hwp") { flushAll(); return makeHwp(S.sel); }
     if (a === "ct-pdf") { flushAll(); return makeCtPdf(S.sel); }
@@ -1443,7 +1489,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       setSync(); softRender();
     }, function (e) { S.loading = false; clearTimeout(slowTimer); handleErr(e); softRender(); });
   }
-  window.__GJ = { calc: calc, amounts: amounts, quotePages: quotePages, S: S, edit: edit, create: create, get: get, render: render, makeHwp: makeHwp, makeQuoteXlsx: makeQuoteXlsx, makeQuotePdf: makeQuotePdf, makeCtPdf: makeCtPdf, act: act };
+  window.__GJ = { makeFeePdf: makeFeePdf, calc: calc, amounts: amounts, quotePages: quotePages, S: S, edit: edit, create: create, get: get, render: render, makeHwp: makeHwp, makeQuoteXlsx: makeQuoteXlsx, makeQuotePdf: makeQuotePdf, makeCtPdf: makeCtPdf, act: act };
   var h0 = location.hash.slice(1); if (TABS.some(function (t) { return t[0] === h0; })) S.view = h0;
   setSync(); render();
   (async function () {
