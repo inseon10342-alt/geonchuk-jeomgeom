@@ -1175,39 +1175,34 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   /* ---- 대가 산출표 (서울특별시건축사회 대가기준 계산 방식 화면 그대로) ---- */
   function feePages(p) {
     var c = cfg(), K = calc(p, c), a = amounts(p, c), SAN = '"Noto Sans KR",sans-serif', w = function (n) { return n == null ? "-" : won(Math.round(n)); };
-    var dot = function (on) { return '<span style="display:inline-block;width:13px;height:13px;border-radius:50%;border:1.5px solid #333;vertical-align:-2px;margin-right:5px;' + 'position:relative">' + (on ? '<span style="position:absolute;left:2px;top:2px;width:6px;height:6px;border-radius:50%;background:#111"></span>' : "") + "</span>"; };
-    var box = function (on) { return '<span style="display:inline-block;width:13px;height:13px;border:1.5px solid #333;vertical-align:-2px;margin-right:5px;position:relative">' + (on ? '<span style="position:absolute;left:2px;top:2px;width:6px;height:6px;background:#111"></span>' : "") + "</span>"; };
-    var TH = "border:1px solid #888;background:#EEF2F0;padding:5px 9px;text-align:left;font-weight:700;width:150px;vertical-align:top", TD = "border:1px solid #888;padding:5px 9px;vertical-align:top", R = "text-align:right;white-space:nowrap";
-    var kind = p.ikind || "정기", ui = K ? K.ui : useIdx(p), ai = K ? K.ai : ageIdx(p), yrs = yearsOf(p), dt = baseDate(p);
-    var opt = function (list, sel, f) { return '<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:10px">' + list.map(function (x, i) { return '<div style="padding:1px 0' + (i === sel ? ";font-weight:700" : ";color:#555") + '">' + dot(i === sel) + esc(x[0]) + " (" + x[1].toFixed(2) + ")" + (f ? f(i) : "") + "</div>"; }).join("") + "</div>"; };
-    var crew = K ? K.rows.filter(function (r) { return r.n; }).map(function (r) { return '<div>' + esc(r.d) + " " + (Math.round(r.n * 1000) / 1000) + "명 × " + won(r.u) + "원 = " + w(r.amt) + "원</div>"; }).join("") : "";
-    var inRows = [
-      ["점검항목", IKIND.map(function (x) { return '<span style="margin-right:16px">' + dot(x[0] === kind) + esc(x[1]) + "</span>"; }).join("")],
-      ["대상건축물 추가옵션", '<span style="margin-right:16px">' + box(!!p.structAdd) + "구조안전</span>" + box(!!p.flatAdd) + "무량판 구조 강화점검"],
-      ["연면적", (num(p.area) != null ? num(p.area).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "-") + " ㎡"],
-      ["건축물 용도 (E)", opt(USE, ui)],
-      ["경과년수 (F)", opt(AGE, ai) + '<div style="margin-top:4px;font-size:11.5px;color:#444">사용승인일 ' + esc(p.approvedAt || "-") + " → 기준일 " + esc(dt) + (yrs != null ? " · " + yrs + "년" : "") + (p.ageOv !== "" && p.ageOv != null ? " (직접 선택)" : "") + "</div>"]
-    ].map(function (r) { return '<tr><th style="' + TH + '">' + r[0] + '</th><td style="' + TD + '">' + r[1] + "</td></tr>"; }).join("");
-    var calcRows = K ? [
-      ["직접인건비 (A)", crew, w(K.L)],
-      ["제경비 (B)", "직접인건비 × " + c.overhead + "%", w(K.B)],
-      ["기술료 (C)", "(직접인건비 + 제경비) × " + c.techFee + "%", w(K.C)],
-      ["직접경비 (D)", "", w(K.D)],
-      ["소계", "A + B + C + D", w(K.sum)],
-      ["합계", "(A + B + C + D) × E × F = " + w(K.sum) + " × " + (K.E != null ? K.E.toFixed(2) : "-") + " × " + (K.F != null ? K.F.toFixed(2) : "-"), '<b style="font-size:15px">' + w(K.total) + "</b>"]
-    ].map(function (r) { return '<tr><th style="' + TH + '">' + r[0] + '</th><td style="' + TD + '">' + r[1] + '</td><td style="' + TD + ";" + R + ';width:130px">' + r[2] + " 원</td></tr>"; }).join("") : '<tr><td style="' + TD + '">연면적을 입력하세요.</td></tr>';
-    var tr = Number(c.trunc) || 1, ov = num(p.feeIncl) != null;
-    var res = [["용역비 (" + (tr >= 1000 ? won(tr) + "원 미만 절사" : "공급가액") + ")", K ? w(K.fee) : "-"]].concat(ov ? [["협의 금액 적용 공급가액", w(a.fee)]] : []).concat([["부가가치세 (" + c.vat + "%)", w(a.vat)], ["계약금액 (VAT 포함" + (ov ? ", 협의 금액" : ", " + (tr >= 1000 ? won(tr) + "원 미만 절사" : "")) + ")", w(a.total)]])
-      .map(function (r, i, arr) { var last = i === arr.length - 1; return '<tr><th style="' + TH + ';width:auto">' + r[0] + '</th><td style="' + TD + ";" + R + ';width:170px' + (last ? ";font-weight:700;font-size:15px;background:#F6FBF8" : "") + '">' + r[1] + " 원</td></tr>"; }).join("");
-    var cp = c.company || {};
-    var h = '<div style="position:absolute;inset:0;padding:60px 64px 0;font-family:' + SAN + ';font-size:12.5px;line-height:1.5;color:#111">' +
-      '<div style="text-align:center;font-size:22px;font-weight:700;letter-spacing:2px">건축물관리점검 용역 대가 산출표</div>' +
-      '<div style="text-align:center;font-size:12px;color:#444;margin:4px 0 18px">서울특별시건축사회 건축물관리점검 대가기준 계산 방식에 따른 산출</div>' +
-      '<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><tr><th style="' + TH + '">용역명</th><td style="' + TD + '">' + esc(p.name || "-") + '</td></tr><tr><th style="' + TH + '">대지위치</th><td style="' + TD + '">' + esc(p.site || "-") + (p.bld ? " · " + esc(p.bld) : "") + "</td></tr></table>" +
-      '<div style="font-weight:700;margin:0 0 5px">1. 입력 조건</div><table style="width:100%;border-collapse:collapse;margin-bottom:14px">' + inRows + "</table>" +
-      '<div style="font-weight:700;margin:0 0 5px">2. 대가 산출</div><table style="width:100%;border-collapse:collapse;margin-bottom:10px">' + calcRows + "</table>" +
-      '<table style="width:62%;margin-left:auto;border-collapse:collapse">' + res + "</table>" +
-      '<div style="margin-top:18px;font-size:11px;color:#555;border-top:1px solid #bbb;padding-top:8px">산출 근거: 서울특별시건축사회 대가기준 계산기 (supervision.sira.or.kr/coast_7.php)와 같은 산식 · 직접인건비 단가 책임자 ' + won(c.wage.lead) + "원, 기술자 " + won(c.wage.tech) + '원 (설정값)<div style="display:flex;justify-content:space-between;margin-top:4px"><span>산출일 ' + esc(today()) + "</span><span>" + esc(cp.cname || "") + "</span></div></div></div>";
+    var kind = p.ikind || "정기", ui = K ? K.ui : useIdx(p), ai = K ? K.ai : ageIdx(p), cp = c.company || {}, tr = Number(c.trunc) || 1, ov = num(p.feeIncl) != null;
+    var radio = function (on, t) { return '<span style="display:inline-flex;align-items:center;margin-right:22px"><span style="position:relative;display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid ' + (on ? "#1A73E8" : "#777") + ';margin-right:8px">' + (on ? '<span style="position:absolute;left:2px;top:2px;width:6px;height:6px;border-radius:50%;background:#1A73E8"></span>' : "") + "</span>" + t + "</span>"; };
+    var cbox = function (on, t) { return '<span style="display:inline-flex;align-items:center;margin-right:22px"><span style="position:relative;display:inline-block;width:11px;height:11px;border:1px solid #666;border-radius:2px;margin-right:8px;' + (on ? "background:#1A73E8;border-color:#1A73E8" : "") + '">' + (on ? '<span style="position:absolute;left:3px;top:0;width:3px;height:7px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)"></span>' : "") + "</span>" + t + "</span>"; };
+    var sel = function (t) { return '<span style="display:inline-flex;justify-content:space-between;align-items:center;width:330px;height:24px;border:1px solid #bbb;border-radius:3px;padding:0 8px;box-sizing:border-box"><span>' + t + '</span><span style="font-size:10px">∨</span></span>'; };
+    var area = num(p.area);
+    var ROWS = [
+      ["점검항목", IKIND.map(function (x) { return radio(x[0] === kind, esc(x[1])); }).join("")],
+      ["대상건축물추가옵션", cbox(!!p.structAdd, "구조안전") + (p.flatAdd ? cbox(true, "무량판 구조 강화점검") : "")],
+      ["건축물의 연면적", '<span style="display:inline-block;width:108px;height:24px;line-height:22px;border:1px solid #bbb;border-radius:2px;padding:0 6px;box-sizing:border-box">' + (area != null ? String(area) : "") + '</span><span style="margin-left:10px">㎡</span>'],
+      ["건축물 용도(E)", sel(ui >= 0 ? esc(USE[ui][0]) + "(" + USE[ui][1].toFixed(2) + ")" : "선택")],
+      ["경과년수(F)", sel(ai >= 0 ? esc(AGE[ai][0].replace(/ /g, "").replace("초과", "초과 ")) + "(" + AGE[ai][1].toFixed(2) + ")" : "선택")],
+      ["직접 인건비(A)", (K ? w(K.L) : "0") + " 원"],
+      ["제경비(B)", (K ? w(K.B) : "0") + " 원"],
+      ["기술료(C)", (K ? w(K.C) : "0") + " 원"],
+      ["직접경비(D)", (K ? w(K.D) : "0") + " 원"],
+      ['<span style="color:#1A0DAB">합계</span>', '<span style="margin-left:4px">' + (K ? w(K.total) : "0") + ' 원</span><span style="margin-left:18px">(A+B+C+D)*E*F</span>']
+    ];
+    var rows = ROWS.map(function (r, i) {
+      return '<div style="display:flex;min-height:' + (i < 5 ? 44 : 48) + 'px;border-bottom:1px solid #ddd"><div style="width:152px;flex:none;padding:14px 0 0 10px;color:#333;letter-spacing:.5px">' + r[0] + '</div><div style="flex:1;padding:12px 0 0 20px;color:#333">' + r[1] + "</div></div>"; }).join("");
+    var tail = K ? '<div style="margin:26px 0 0 auto;width:330px;font-size:12.5px;color:#222"><div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee"><span>용역비 (' + (tr >= 1000 ? won(tr) + "원 미만 절사" : "공급가액") + ")</span><b>" + w(ov ? a.fee : K.fee) + " 원</b></div>" +
+      '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee"><span>부가가치세 (' + c.vat + "%)</span><span>" + w(a.vat) + " 원</span></div>" +
+      '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:14px"><span>계약금액 (VAT 포함' + (ov ? ", 협의 금액" : "") + ")</span><b>" + w(a.total) + " 원</b></div></div>" : "";
+    var h = '<div style="position:absolute;inset:0;padding:64px 46px 0;font-family:' + SAN + ';font-size:13.5px;line-height:1.4;color:#111;background:#fff">' +
+      '<div style="text-align:center;font-size:33px;font-weight:700;letter-spacing:1px;margin:4px 0 22px">건축물 관리 점검(현장점검) 대가기준</div>' +
+      '<div style="font-size:12.5px;color:#333;margin:0 0 8px 6px">' + esc(p.name || "") + (p.site ? '<span style="color:#666"> · ' + esc(p.site) + "</span>" : "") + "</div>" +
+      '<div style="border-top:1px solid #ccc;margin-bottom:12px"></div><div style="border-top:2px solid #8B1A1A"></div>' + rows + tail +
+      '<div style="position:absolute;left:46px;right:46px;bottom:54px;font-size:10.5px;color:#666;border-top:1px solid #ccc;padding-top:7px">서울특별시건축사회 건축물관리점검 대가기준 계산기(supervision.sira.or.kr/coast_7.php)와 같은 산식으로 관리 웹에서 산출 · 사용승인일 ' + esc(p.approvedAt || "-") + " → 기준일 " + esc(baseDate(p)) + (yearsOf(p) != null ? " (" + yearsOf(p) + "년)" : "") +
+      '<div style="display:flex;justify-content:space-between;margin-top:3px"><span>산출일 ' + esc(today()) + "</span><span>" + esc(cp.cname || "") + "</span></div></div></div>";
     return [h];
   }
   async function makeFeePdf(id) {
