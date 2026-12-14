@@ -1064,7 +1064,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       (p.client ? (cl ? '<p class="note" style="margin-top:8px">거래처 목록과 연결됨 · ' + esc(cl.rep) + " " + esc(cl.bizNo) + ' <button type="button" class="lnk" data-act="editc" data-id="' + cl.id + '">거래처 정보 수정</button></p>'
         : '<p class="note" style="margin-top:8px">거래처 목록에 없는 이름입니다. 계약서 “갑”란을 채우려면 <button type="button" class="lnk" data-act="addc">거래처로 추가</button>하세요.</p>') : "") + "</section>";
     colR += '<section class="card o2"><h2>용역비 산정 <small>서울특별시건축사회 대가기준 계산 방식</small></h2><div class="ff">' +
-      fld("점검항목", selc("p", p.id, "ikind", p.ikind || "정기", IKIND)) + fldd("대상건축물 추가옵션", '<span class="chk2"><label><input type="checkbox" data-pf="structAdd"' + (p.structAdd ? " checked" : "") + '> 구조안전</label><label><input type="checkbox" data-pf="flatAdd"' + (p.flatAdd ? " checked" : "") + '> 무량판 구조 강화점검</label></span>') +
+      fld("점검항목", selc("p", p.id, "ikind", p.ikind || "정기", IKIND)) + fldd("대상건축물 추가옵션", '<span class="chk2"><label><input type="checkbox" data-pf="structAdd"' + (p.structAdd ? " checked" : "") + '> 구조안전 <small class="note">(20년 경과 최초 점검이면 자동)</small></label><label><input type="checkbox" data-pf="flatAdd"' + (p.flatAdd ? " checked" : "") + '> 무량판 구조 강화점검</label></span>' + (!!p.structAdd !== first20(p) ? '<span class="note" style="display:block;color:#B54708">' + (p.structAdd ? "※ 20년 경과 최초 정기점검이 아닌데 구조안전이 체크되어 있습니다" : "※ 20년 경과 최초 정기점검인데 구조안전이 빠져 있습니다") + "</span>" : "")) +
       fld("건축물 용도 (E)", selc("p", p.id, "useCoef", p.useCoef == null ? "" : p.useCoef, [["", "선택하세요"]].concat(USE.map(function (u, i) { return [String(i), u[0] + " (" + u[1].toFixed(2) + ")"]; }))), "wide") +
       fld("경과년수 (F)", selc("p", p.id, "ageOv", p.ageOv == null ? "" : p.ageOv, [["", "자동 (사용승인일 → " + (p.quoteSentAt ? "견적일" : p.requestedAt ? "접수일" : "오늘") + ")" + (K && K.ai >= 0 && (p.ageOv === "" || p.ageOv == null) ? " · " + AGE[K.ai][0] : "")]].concat(AGE.map(function (a, i) { return [String(i), a[0] + " (" + a[1].toFixed(2) + ")"]; }))), "wide") +
       fld("협의 금액 (VAT 포함, 비우면 자동 산정)", I("feeIncl", p.feeIncl, { t: "money" }), "wide") + "</div>" +
@@ -1201,8 +1201,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       '<div style="text-align:center;font-size:33px;font-weight:700;letter-spacing:1px;margin:4px 0 22px">건축물 관리 점검(현장점검) 대가기준</div>' +
       '<div style="font-size:12.5px;color:#333;margin:0 0 8px 6px">' + esc(p.name || "") + (p.site ? '<span style="color:#666"> · ' + esc(p.site) + "</span>" : "") + "</div>" +
       '<div style="border-top:1px solid #ccc;margin-bottom:12px"></div><div style="border-top:2px solid #8B1A1A"></div>' + rows + tail +
-      '<div style="position:absolute;left:46px;right:46px;bottom:54px;font-size:10.5px;color:#666;border-top:1px solid #ccc;padding-top:7px">서울특별시건축사회 건축물관리점검 대가기준 계산기(supervision.sira.or.kr/coast_7.php)와 같은 산식으로 관리 웹에서 산출 · 사용승인일 ' + esc(p.approvedAt || "-") + " → 기준일 " + esc(baseDate(p)) + (yearsOf(p) != null ? " (" + yearsOf(p) + "년)" : "") +
-      '<div style="display:flex;justify-content:space-between;margin-top:3px"><span>산출일 ' + esc(today()) + "</span><span>" + esc(cp.cname || "") + "</span></div></div></div>";
+      "</div>";
     return [h];
   }
   async function makeFeePdf(id) {
@@ -1406,7 +1405,10 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     }
     if (a === "bld-sel") { if (S.bldRes) S.bldRes.sel = +b.dataset.i; return render(); }
     if (a === "bld-close") { S.bldRes = null; return render(); }
-    if (a === "bld-apply") { var ap = get("p", S.sel); if (!S.bldRes || !S.bldRes.items) return; var pt2 = bldPatch(S.bldRes.items[S.bldRes.sel || 0], ap); edit("p", S.sel, pt2, 0); S.bldRes = null; toast("대장 값을 입력했습니다. 용역비가 다시 계산됩니다."); return render(); }
+    if (a === "bld-apply") { var ap = get("p", S.sel); if (!S.bldRes || !S.bldRes.items) return; var pt2 = bldPatch(S.bldRes.items[S.bldRes.sel || 0], ap), y2 = yearsOf(Object.assign({}, ap, pt2)), msg = "대장 값을 입력했습니다. 용역비가 다시 계산됩니다.";
+      if (y2 != null && y2 < 20) { pt2.firstCheck = ""; pt2.structAdd = ""; }
+      else if (y2 != null) { pt2.structAdd = ap.firstCheck ? "1" : ""; if (!ap.firstCheck) msg = "사용승인 " + y2 + "년 경과 · 20년 이후 첫 정기점검이면 「최초 정기점검」을 체크하세요 (구조안전 자동 체크)"; }
+      edit("p", S.sel, pt2, 0); S.bldRes = null; toast(msg); return render(); }
     if (a === "addc") { var pp = get("p", S.sel); await create("c", { name: pp.client, rep: "", bizNo: "", address: "", tel: "", fax: "", email: "", contact: pp.contact || "", memo: "" }); toast("거래처 목록에 추가했습니다. 거래처 메뉴에서 대표자·사업자번호를 입력하세요."); return render(); }
     if (a === "sup-add") { var sid = "s" + Date.now().toString(36); edit("p", S.sel, setPath({}, "sup." + sid, { reqAt: today(), via: "전화", content: "", dueAt: "", doneAt: "", memo: "" }), 0); return render(); }
     if (a === "sup-del") { S.confirmDel = "s" + id; return render(); }
@@ -1457,7 +1459,11 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (/^seal-f-/.test(t.id)) { var sfl = t.files && t.files[0]; t.value = ""; if (sfl) sealFile(sfl, t.dataset.k); return; }
     if (t.id === "imp-f") { var f0 = t.files && t.files[0]; t.value = ""; if (f0) importFile(f0); return; }
     if (t.dataset.s) { S[t.dataset.s] = t.type === "checkbox" ? t.checked : t.value; S.page = 1; return render(); }
-    if (t.dataset.pf) { edit("p", S.sel, setPath({}, t.dataset.pf, t.checked ? "1" : ""), 0); return render(); }
+    if (t.dataset.pf) {
+      var pf = setPath({}, t.dataset.pf, t.checked ? "1" : "");
+      if (t.dataset.pf === "firstCheck") { var yy = yearsOf(get("p", S.sel)); pf.structAdd = t.checked && yy != null && yy >= 20 ? "1" : ""; }   /* 구조강화점검: 사용승인 20년 이후 최초 정기점검 */
+      edit("p", S.sel, pf, 0); return render();
+    }
     if (t.dataset.ck) { edit("p", S.sel, setPath({}, "ck." + t.dataset.ck + ".i" + t.dataset.i, t.checked ? "1" : ""), 0); return render(); }
     if (!t.dataset.c) return;
     if (t.dataset.t === "date" && t.value) { var yy = +t.value.slice(0, 4); if (!(yy >= 1900 && yy <= 2100)) return; }
