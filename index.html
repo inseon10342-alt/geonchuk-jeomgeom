@@ -420,6 +420,9 @@ button.ot { padding: 0 14px 0 12px; } .ot svg { width: 16px; height: 16px; strok
 .dcols[data-t="c"] .o1, .dcols[data-t="c"] .o2, .dcols[data-t="c"] .o3, .dcols[data-t="c"] .o4, .dcols[data-t="c"] .o6,
 .dcols[data-t="d"] .o1, .dcols[data-t="d"] .o2, .dcols[data-t="d"] .o3, .dcols[data-t="d"] .o4, .dcols[data-t="d"] .o5 { display: none; }
 .dtabs { margin-top: 4px; }
+.bldrow { display: flex; gap: 8px; } .bldrow input { flex: 1; min-width: 0; } .bldrow .btn { flex: none; }
+.bldres { margin-top: 10px; padding: 12px; border: 1px solid var(--accent, #0A7A55); border-radius: 10px; background: var(--surface2); }
+.bldt th { text-align: left; white-space: nowrap; } .bldt tr.same td { color: var(--mute); } .bad-t { color: #D92D20; }
 .savebar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 760px) { .savebar .btn { width: 100%; min-height: 46px; } }
 .dcols[data-t="s"] .o1, .dcols[data-t="s"] .o2, .dcols[data-t="s"] .o3, .dcols[data-t="s"] .o4, .dcols[data-t="s"] .o5, .dcols[data-t="s"] .o6, .dcols:not([data-t="s"]) .o7 { display: none; }
@@ -1013,6 +1016,35 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       r("용도 (E)", k.E == null ? "선택하세요" : k.E.toFixed(2), k.ui >= 0 ? USE[k.ui][0] : "") + r("경과년수 (F)", k.F == null ? "사용승인일 입력" : k.F.toFixed(2), (k.ai >= 0 ? AGE[k.ai][0] : "") + (k.years != null ? " (" + k.years + "년)" : "")) +
       r("<b>합계 (A+B+C+D)×E×F</b>", "<b>" + won(k.total) + "</b>", "건축사회 계산기 「합계」와 같아야 합니다") + "</tbody></table></div>";
   }
+  /* ---- 건축물대장 불러오기 (고유번호 → 표제부) ---- */
+  function bldUseIdx(u) {
+    u = String(u || "").replace(/\s/g, "");
+    if (/제1종근린/.test(u)) return 0; if (/제2종근린|업무|공동주택/.test(u)) return 1; if (/도서관/.test(u)) return 4; if (/교육연구|장례/.test(u)) return 2;
+    if (/노유자|위락|관광휴게|판매/.test(u)) return 3; if (/운수|의료/.test(u)) return 4; if (/운동|숙박/.test(u)) return 5; if (/문화및집회|문화및집회시설/.test(u)) return 6; return -1;
+  }
+  function bldPatch(x, p) {
+    var site = x.plat.replace(/\s*번지\s*$/, "").replace(/번지/, "").trim(), useMain = x.use.replace(/^제\d종/, ""), others = x.etc.split(/[,，\s]+/).filter(function (t) { return t && t.replace(/^제\d(,\d)?종/, "") !== useMain; });
+    var apr = /^\d{8}$/.test(x.apr) ? x.apr.slice(0, 4) + "-" + x.apr.slice(4, 6) + "-" + x.apr.slice(6, 8) : "";
+    var o = { bld: x.name, site: site, area: x.area ? String(x.area) : "", floors: (x.down ? "지하 " + x.down + "층, " : "") + (x.up ? "지상 " + x.up + "층" : ""), approvedAt: apr,
+      useMain: useMain, useLabel: useMain ? useMain + (others.length ? " 외" : "") : "" };
+    var ui = bldUseIdx(x.use); if (ui >= 0) o.useCoef = String(ui);
+    if (!String(p.name || "").trim()) { var lot = (site.match(/(\S+[동리가])\s+(\S+)$/) || []).slice(1).join(""); o.name = (x.name ? x.name + (lot ? "(" + lot + ")" : "") : lot || site) + " 건축물관리점검용역"; }
+    Object.keys(o).forEach(function (k) { if (o[k] === "" || o[k] == null) delete o[k]; });
+    return o;
+  }
+  var BLD_LBL = { name: "용역명", bld: "건축물 명칭", site: "대지위치", area: "연면적 (㎡)", floors: "층수", approvedAt: "사용승인일", useMain: "주용도 대분류", useLabel: "용도 표기", useCoef: "건축물 용도 (E)" };
+  function bldResHTML(p) {
+    var R = S.bldRes; if (!R || R.id !== p.id) return "";
+    if (R.err) return '<p class="note bad-t" style="margin-top:8px">' + esc(R.err) + "</p>";
+    var x = R.items[R.sel || 0], pt = bldPatch(x, p);
+    var pick = R.items.length > 1 ? '<div class="chk2" style="margin-bottom:6px">' + R.items.map(function (it, i) { return '<label><input type="radio" name="bldsel" data-act="bld-sel" data-i="' + i + '"' + (i === (R.sel || 0) ? " checked" : "") + "> " + esc([it.main, it.dong || it.name, it.kind].filter(Boolean).join(" · ")) + " (" + it.area + "㎡)</label>"; }).join("") + "</div>" : "";
+    var rows = Object.keys(BLD_LBL).filter(function (k) { return k in pt; }).map(function (k) {
+      var nv = k === "useCoef" ? USE[+pt[k]][0] + " (" + USE[+pt[k]][1].toFixed(2) + ")" : pt[k], ov = k === "useCoef" ? (p.useCoef === "" || p.useCoef == null || !USE[+p.useCoef] ? "" : USE[+p.useCoef][0] + " (" + USE[+p.useCoef][1].toFixed(2) + ")") : p[k];
+      var same = String(ov == null ? "" : ov) === String(nv); return "<tr" + (same ? ' class="same"' : "") + "><th>" + BLD_LBL[k] + "</th><td>" + esc(nv) + "</td><td>" + (same ? "같음" : esc(ov || "(비어 있음)")) + "</td></tr>"; }).join("");
+    return '<div class="bldres"><div class="bar" style="margin:0 0 6px"><b>대장에서 불러온 값</b><span class="note">' + esc([x.kind, x.strct, x.height ? "높이 " + x.height + "m" : "", x.elev ? "승용 승강기 " + x.elev + "대" : ""].filter(Boolean).join(" · ")) + "</span></div>" + pick +
+      '<div class="tw"><table class="t bldt"><thead><tr><th>칸</th><th>대장 값</th><th>지금 값</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+      '<div class="bar" style="margin:8px 0 0"><button type="button" class="btn pri" data-act="bld-apply">입력칸에 넣기</button><button type="button" class="btn" data-act="bld-close">닫기</button><span class="note">정기점검 유효기간·점검기한은 대장 하단·구청 공문에서 따로 입력</span></div></div>';
+  }
   function detailHTML(p) {
     var k = stat(p), c = cfg(), cl = clientOf(p.client), K = calc(p, c), I = function (f, v, o) { return inp("p", p.id, f, v, o); };
     var h0 = '<div class="dh"><button type="button" class="btn" data-act="back">← 목록</button><div class="tt"><h1 class="dtitle" id="dtitle">' + (String(p.name || "").trim() ? esc(p.name) : '<span class="ph">용역명을 기본 정보에서 입력하세요</span>') + '</h1></div>' +
@@ -1020,6 +1052,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       '<div class="stack"><div class="next ' + (k.overdue ? "bad" : k.nk === "ok" ? "ok" : "") + '"><span class="note">다음 할 일</span><b>' + esc(k.next) + '</b><span class="chips">' + chipsHTML(k.chips) + "</span></div>";
     var colL = "", colR = "";
     colL += '<section class="card o1"><h2>건축물 개요 <small>건축물대장 기준</small></h2><div class="ff">' +
+      fldd("건축물대장 고유번호 (대장 맨 위)", '<div class="bldrow">' + I("bldPk", p.bldPk, { ph: "예: 1153011100-3-02770009" }) + '<button type="button" class="btn pri" data-act="bld-load"' + (S.bldBusy ? " disabled" : "") + ">" + (S.bldBusy ? "불러오는 중…" : "대장 불러오기") + "</button></div>", "wide") + "</div>" + bldResHTML(p) + '<div class="ff" style="margin-top:12px">' +
       fld("용역명", I("name", p.name, { ph: "예: 센타프라자(천왕동277-9) 건축물관리점검용역" }), "wide") + fld("건축물 명칭", I("bld", p.bld, { ph: "예: 센타프라자" })) + fld("층수", I("floors", p.floors, { ph: "예: 지하 2층, 지상 7층" })) +
       fld("대지위치 (서울특별시부터)", I("site", p.site, { ph: "예: 서울특별시 구로구 천왕동 277-9" }), "wide") + fld("연면적 (㎡)", I("area", p.area, { t: "num", ph: "예: 9064.49" })) + fld("사용승인일", I("approvedAt", p.approvedAt, { t: "date" })) +
       fld("용도 표기 (계약서·산출서)", I("useLabel", p.useLabel, { ph: "예: 근린생활시설 외" })) + fld("주용도 대분류 (산출서 조정비 칸)", I("useMain", p.useMain, { ph: "예: 근린생활시설" })) +
@@ -1321,6 +1354,18 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (a === "editc") { S.selC = id; return go("clients"); }
     if (a === "delc") { S.confirmDel = "c" + id; return render(); }
     if (a === "delc-yes") { remove("c", id); S.confirmDel = null; if (S.selC === id) S.selC = null; return render(); }
+    if (a === "bld-load") {
+      var bp = get("p", S.sel), pk = String(bp.bldPk || "").trim();
+      if (!pk) { toast("건축물대장 고유번호를 먼저 입력하세요."); return; }
+      if (!window.API_URL || !window.GW || !GW.bldInfo) { toast("서버에 연결된 화면에서만 불러올 수 있습니다."); return; }
+      S.bldBusy = true; render();
+      try { var rr = await GW.bldInfo(pk); S.bldRes = { id: S.sel, items: rr.items || [], sel: Math.max(0, (rr.items || []).findIndex(function (x) { return /주/.test(x.main); })) }; if (!S.bldRes.items.length) S.bldRes.err = "표제부를 찾지 못했습니다."; }
+      catch (er) { S.bldRes = { id: S.sel, err: er.message || "불러오지 못했습니다." }; }
+      S.bldBusy = false; return render();
+    }
+    if (a === "bld-sel") { if (S.bldRes) S.bldRes.sel = +b.dataset.i; return render(); }
+    if (a === "bld-close") { S.bldRes = null; return render(); }
+    if (a === "bld-apply") { var ap = get("p", S.sel); if (!S.bldRes || !S.bldRes.items) return; var pt2 = bldPatch(S.bldRes.items[S.bldRes.sel || 0], ap); edit("p", S.sel, pt2, 0); S.bldRes = null; toast("대장 값을 입력했습니다. 용역비가 다시 계산됩니다."); return render(); }
     if (a === "addc") { var pp = get("p", S.sel); await create("c", { name: pp.client, rep: "", bizNo: "", address: "", tel: "", fax: "", email: "", contact: pp.contact || "", memo: "" }); toast("거래처 목록에 추가했습니다. 거래처 메뉴에서 대표자·사업자번호를 입력하세요."); return render(); }
     if (a === "sup-add") { var sid = "s" + Date.now().toString(36); edit("p", S.sel, setPath({}, "sup." + sid, { reqAt: today(), via: "전화", content: "", dueAt: "", doneAt: "", memo: "" }), 0); return render(); }
     if (a === "sup-del") { S.confirmDel = "s" + id; return render(); }

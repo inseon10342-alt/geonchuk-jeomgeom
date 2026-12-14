@@ -16,7 +16,7 @@ function doPost(e) {
   let out;
   try {
     const q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const fns = { requestCode: requestCode, verifyCode: verifyCode, list: list, write: write, savePdf: savePdf };
+    const fns = { requestCode: requestCode, verifyCode: verifyCode, list: list, write: write, savePdf: savePdf, bldInfo: bldInfo };
     if (!Object.prototype.hasOwnProperty.call(fns, q.fn)) throw new Error('허용되지 않은 요청');
     out = fns[q.fn].apply(null, Array.isArray(q.args) ? q.args.slice(0, 4) : []);
   } catch (err) { out = { ok: false, code: 'error', msg: '요청을 처리하지 못했습니다: ' + err.message }; }
@@ -200,3 +200,44 @@ function readable_(ss) {
     sh.getRange(1, 1, 1, out[0].length).setFontWeight('bold'); sh.setFrozenRows(1);
   });
 }
+
+// ---- 건축물대장 불러오기 (공공데이터포털 · 국토교통부 건축HUB 건축물대장정보 서비스) ----
+// 스크립트 속성 DATA_GO_KR_KEY 에 공공데이터포털 인증키(Decoding 또는 Encoding)를 넣어 두면 됩니다.
+function bldInfo(token, pk) {
+  const a = auth_(token); if (!a.ok) return a;
+  return bldInfoCore_(pk);
+}
+// 편집기에서 실행: 권한 허용 + 인증키 확인 (센타프라자 고유번호로 시험 조회)
+function testBld() { Logger.log(JSON.stringify(bldInfoCore_('1153011100-3-02770009'), null, 1)); }
+function bldInfoCore_(pk) {
+  const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim();
+  if (!key) return { ok: false, msg: '서버에 공공데이터 인증키가 없습니다. Apps Script 스크립트 속성에 DATA_GO_KR_KEY 를 넣어 주세요.' };
+  const d = String(pk || '').replace(/\D/g, '');
+  if (d.length !== 19) return { ok: false, msg: '고유번호는 숫자 19자리입니다. 예: 1153011100-3-02770009' };
+  const q = { sigunguCd: d.slice(0, 5), bjdongCd: d.slice(5, 10), bun: d.slice(11, 15), ji: d.slice(15, 19) };
+  const k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key);
+  const bases = ['https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo', 'https://apis.data.go.kr/1613000/BldRgstService_v2/getBrTitleInfo'];
+  let lastMsg = '';
+  for (const base of bases) {
+    for (const plat of ['0', '1']) {
+      const url = base + '?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&platGbCd=' + plat + '&bun=' + q.bun + '&ji=' + q.ji + '&_type=json&numOfRows=50&pageNo=1';
+      let res;
+      try { res = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); } catch (e) { lastMsg = '조회 서버에 연결하지 못했습니다.'; continue; }
+      const txt = res.getContentText('UTF-8');
+      let j = null; try { j = JSON.parse(txt); } catch (e) {}
+      if (!j) { const m = txt.match(/<returnAuthMsg>([^<]+)<\/returnAuthMsg>|<resultMsg>([^<]+)<\/resultMsg>/); lastMsg = m ? (m[1] || m[2]) : ('응답 오류 (HTTP ' + res.getResponseCode() + ')'); continue; }
+      const body = (j.response || {}).body || {}, head = (j.response || {}).header || {};
+      if (head.resultCode && head.resultCode !== '00') { lastMsg = head.resultMsg || head.resultCode; continue; }
+      let it = (body.items || {}).item; if (!it) continue; if (!Array.isArray(it)) it = [it];
+      const items = it.map(function (x) { return {
+        pk: String(x.mgmBldrgstPk || ''), kind: String(x.regstrKindCdNm || ''), main: String(x.mainAtchGbCdNm || ''),
+        name: String(x.bldNm || '').trim(), dong: String(x.dongNm || '').trim(), plat: String(x.platPlc || '').trim(), road: String(x.newPlatPlc || '').trim(),
+        use: String(x.mainPurpsCdNm || '').trim(), etc: String(x.etcPurps || '').trim(), area: Number(x.totArea) || 0,
+        up: Number(x.grndFlrCnt) || 0, down: Number(x.ugrndFlrCnt) || 0, apr: String(x.useAprDay || '').trim(), strct: String(x.strctCdNm || '').trim(),
+        height: Number(x.heit) || 0, elev: Number(x.rideUseElvtCnt) || 0 }; });
+      return { ok: true, items: items };
+    }
+  }
+  return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
+}
+

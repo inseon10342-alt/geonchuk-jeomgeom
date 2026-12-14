@@ -109,5 +109,6 @@
   }
   window.GW = { db: async function () { return dbObj; }, downloads: async function () { return dl; }, user: function () { return USER; },
     bulkSet: bulkSet,
+    bldInfo: async function (pk) { return await authed("bldInfo", [pk]); },
     savePdf: async function (folder, filename, blob) { return await authed("savePdf", [folder, filename, await toB64(blob)]); } };
 })();
