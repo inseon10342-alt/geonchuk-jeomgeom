@@ -753,13 +753,14 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var i = num(p.feeIncl), vat = Math.round(fee * (Number(c.vat) || 0) / 100), tr = Number(c.trunc) || 1;
     return { fee: fee, vat: vat, total: i != null ? i : Math.floor((fee + vat) / tr) * tr };
   }
+  function paid(p) { return !!(p.paidAt || p.legacy); }   /* 기존(완료) 건은 입금 완료로 봄 */
   function first20(p) { /* 사용승인일로부터 20년이 지난 건축물의 최초 정기점검 */ var y = yearsOf(p); return y != null && y >= 20 && !!p.firstCheck; }
 
   function stat(p) {
     var c = cfg(), a = amounts(p, c), dd = Number(c.dueDays) || 30;
     var sups = Object.keys(p.sup || {}).map(function (id) { return p.sup[id]; }).filter(function (x) { return x && !x.del; }), supOpenN = sups.filter(function (x) { return !x.doneAt; }).length;
     var due = p.siteAt ? addDays(p.siteAt, dd) : "";
-    var done = !!(p.submitAt && p.lifeAt && p.paidAt);
+    var done = !!p.legacy || !!(p.submitAt && p.lifeAt && p.paidAt);
     var stage = done ? "done" : !p.contractedAt ? "quote" : !p.siteAt ? "prep" : !p.submitAt ? "report" : "close";
     var next = "", nk = "info";
     if (done) { next = "완료"; nk = "ok"; }
@@ -768,12 +769,13 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var chips = [];
     if (due && !p.submitAt) { var n = diffDays(due, today()); chips.push({ t: (n < 0 ? "보고기한 " + (-n) + "일 초과" : n === 0 ? "오늘 보고기한" : "보고 D-" + n) + " (" + sd(due) + ")", k: n < 0 ? "bad" : n <= 7 ? "warn" : "info" }); }
     if (p.deadline && !p.siteAt) { var m = diffDays(p.deadline, today()); chips.push({ t: m < 0 ? "점검기한 " + (-m) + "일 지남" : "점검기한 D-" + m, k: m < 0 ? "bad" : m <= 14 ? "warn" : "info" }); }
-    if (p.contractedAt && !p.paidAt) chips.push({ t: "입금 전", k: "warn" });
+    if (p.contractedAt && !paid(p)) chips.push({ t: "입금 전", k: "warn" });
     if (p.contractedAt && !p.dataAt) chips.push({ t: "자료 미수령", k: "warn" });
     if (!done && supOpenN) chips.push({ t: "보완 " + supOpenN, k: "warn" });
     if (p.submitAt && !p.lifeAt) chips.push({ t: "생애이력 미입력", k: "warn" });
+    if (p.legacy) chips = [{ t: "기존 건 (완료)", k: "ok" }];
     return { a: a, due: due, stage: stage, next: next, nk: nk, chips: chips, done: done, overdue: !!(due && !p.submitAt && diffDays(due, today()) < 0),
-      soon: !!(due && !p.submitAt && diffDays(due, today()) <= 7), unpaid: (p.contractedAt && !p.paidAt) ? (a.total || 0) : 0, supOpenN: supOpenN };
+      soon: !!(due && !p.submitAt && diffDays(due, today()) <= 7), unpaid: (p.contractedAt && !paid(p)) ? (a.total || 0) : 0, supOpenN: supOpenN };
   }
   function ledgerRows() {
     var rows = list("p").filter(function (p) { return p.contractedAt; }).sort(function (x, y) { return x.contractedAt.localeCompare(y.contractedAt) || (x.createdAt || 0) - (y.createdAt || 0); });
@@ -867,15 +869,15 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   }
   function ledgerHTML() {
     var rows = ledgerRows(), pre = list("p").filter(function (p) { return !p.contractedAt; }).length, years = {}; rows.forEach(function (p) { years[p.contractedAt.slice(0, 4)] = 1; });
-    var q = normName(S.q), view = rows.filter(function (p) { if (S.yr !== "all" && p.contractedAt.slice(0, 4) !== S.yr) return false; if (S.pay === "un" && p.paidAt) return false; if (q && normName(p.name + p.client + p.site).indexOf(q) < 0) return false; return true; });
+    var q = normName(S.q), view = rows.filter(function (p) { if (S.yr !== "all" && p.contractedAt.slice(0, 4) !== S.yr) return false; if (S.pay === "un" && paid(p)) return false; if (q && normName(p.name + p.client + p.site).indexOf(q) < 0) return false; return true; });
     var c = cfg(), tf = 0, tv = 0, tt = 0, tm = 0, PER = 15, pages = Math.max(1, Math.ceil(view.length / PER)); if (S.page > pages) S.page = pages; if (S.page < 1) S.page = 1;
-    view.forEach(function (p) { var a = amounts(p, c); if (a.fee != null) { tf += a.fee; tv += a.vat; tt += a.total; } tm += a.total != null && !p.paidAt ? a.total : 0; });
+    view.forEach(function (p) { var a = amounts(p, c); if (a.fee != null) { tf += a.fee; tv += a.vat; tt += a.total; } tm += a.total != null && !paid(p) ? a.total : 0; });
     var pg = view.slice((S.page - 1) * PER, S.page * PER);
     var body = pg.map(function (p) {
-      var a = amounts(p, c), un = a.total == null ? null : p.paidAt ? 0 : a.total;
+      var a = amounts(p, c), un = a.total == null ? null : paid(p) ? 0 : a.total;
       return '<tr class="go" data-act="open" data-id="' + p.id + '" data-back="ledger"><td class="c">' + p.no + '</td><td class="w">' + esc(p.name) + '</td><td>' + esc(p.client) + '</td><td class="c">' + esc(p.ikind || "정기") + '</td><td class="nu">' + areaTxt(num(p.area)) + '</td><td class="c">' + sd(p.contractedAt) + '</td><td class="c">' + sd(p.siteAt) + '</td><td class="c">' + sd(p.submitAt) +
         '</td><td class="nu">' + won(a.fee) + '</td><td class="nu">' + won(a.vat) + '</td><td class="nu">' + won(a.total) + '</td><td class="c">' + sd(p.invoiceAt) + '</td><td class="c">' + sd(p.paidAt) + '</td><td class="c">' +
-        (a.fee == null ? "" : p.paidAt ? '<span class="chip ok">입금완료</span>' : '<span class="chip warn">미입금</span>') + '</td><td class="nu">' + won(un) + '</td><td class="nu">' + won(p.cum) + '</td><td class="c">' + (p.lifeAt ? "✓" : "") + '</td><td class="w">' + esc(p.memo) + "</td></tr>";
+        (a.fee == null ? "" : paid(p) ? '<span class="chip ok">입금완료</span>' : '<span class="chip warn">미입금</span>') + '</td><td class="nu">' + won(un) + '</td><td class="nu">' + won(p.cum) + '</td><td class="c">' + (p.lifeAt ? "✓" : p.legacy ? "기존" : "") + '</td><td class="w">' + esc(p.memo) + "</td></tr>";
     }).join("");
     return '<div class="filters"><label class="ft-i"><span>검색</span><input type="text" data-s="q" id="s-q" placeholder="용역명·관리주체·주소" value="' + esc(S.q) + '"></label>' +
       '<label class="ft-i"><span>계약연도</span><select data-s="yr"><option value="all">전체</option>' + Object.keys(years).sort().map(function (y) { return '<option value="' + y + '"' + (S.yr === y ? " selected" : "") + ">" + y + "년</option>"; }).join("") + "</select></label>" +
@@ -883,8 +885,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       '<span class="sp"></span><button type="button" class="btn" data-act="csv">CSV 저장</button><button type="button" class="btn pri" data-act="newp">+ 새 용역 등록</button></div>' +
       (pre ? '<p class="note" style="margin-bottom:8px">계약 전(견적 단계) ' + pre + "건은 계약일을 입력하면 대장에 들어옵니다.</p>" : "") +
       (rows.length ? '<div class="lcards">' + pg.map(function (p) {
-        var a = amounts(p, c), un = a.total == null ? null : p.paidAt ? 0 : a.total;
-        return '<div class="lc" data-act="open" data-id="' + p.id + '" data-back="ledger"><div class="l1"><span class="no">' + p.no + '</span><b>' + esc(p.name) + '</b>' + (a.fee == null ? "" : p.paidAt ? '<span class="chip ok">입금완료</span>' : '<span class="chip warn">미입금</span>') + '</div><div class="l2">' + esc(p.client || "관리주체 미입력") + ' · 계약 ' + sd(p.contractedAt) + (p.submitAt ? " · 제출 " + sd(p.submitAt) : "") + '</div><div class="l3"><span>합계 <b>' + won(a.total) + '</b>원</span>' + (un ? '<span class="bad">미수 <b>' + won(un) + '</b>원</span>' : "") + '</div></div>';
+        var a = amounts(p, c), un = a.total == null ? null : paid(p) ? 0 : a.total;
+        return '<div class="lc" data-act="open" data-id="' + p.id + '" data-back="ledger"><div class="l1"><span class="no">' + p.no + '</span><b>' + esc(p.name) + '</b>' + (a.fee == null ? "" : paid(p) ? '<span class="chip ok">입금완료</span>' : '<span class="chip warn">미입금</span>') + '</div><div class="l2">' + esc(p.client || "관리주체 미입력") + ' · 계약 ' + sd(p.contractedAt) + (p.submitAt ? " · 제출 " + sd(p.submitAt) : "") + '</div><div class="l3"><span>합계 <b>' + won(a.total) + '</b>원</span>' + (un ? '<span class="bad">미수 <b>' + won(un) + '</b>원</span>' : "") + '</div></div>';
       }).join("") + '<div class="lsum">합계 ' + view.length + '건 · ' + won(tt) + '원 · 미수 ' + won(tm) + '원</div></div><div class="tw ltab"><table class="t"><thead><tr><th>No</th><th>용역명</th><th>관리주체</th><th>점검<br>구분</th><th>연면적<br>(㎡)</th><th>계약일</th><th>점검<br>완료일</th><th>제출일</th><th>용역비<br>(공급가액)</th><th>부가세</th><th>합계금액</th><th>계산서<br>발행일</th><th>입금일</th><th>입금여부</th><th>미수금</th><th>누계<br>용역비</th><th>생애<br>이력</th><th>비고</th></tr></thead><tbody>' + body +
         '</tbody><tfoot><tr><td></td><td colspan="7">합계 (' + view.length + '건)</td><td class="nu">' + won(tf) + '</td><td class="nu">' + won(tv) + '</td><td class="nu">' + won(tt) + '</td><td colspan="3"></td><td class="nu">' + won(tm) + '</td><td colspan="3"></td></tr></tfoot></table></div>' + pagerHTML(pages, view.length)
         : '<div class="card empty"><h2>계약된 용역이 없습니다</h2><p>용역 상세에서 계약일을 입력하면 자동으로 대장에 올라옵니다.</p></div>');
@@ -894,7 +896,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function statsHTML() {
     var c = cfg(), cur = String(new Date().getFullYear()), ys = {}; ys[cur] = 1; var cp = {}, ap = {}, pp = {};
     var add = function (o, k, v) { o[k] = (o[k] || 0) + v; };
-    list("p").forEach(function (p) { var k = (p.contractedAt || "").slice(0, 7); if (!k) return; ys[k.slice(0, 4)] = 1; var t = amounts(p, c).total || 0; add(cp, k, 1); add(ap, k, t); if (p.paidAt) add(pp, k, t); });
+    list("p").forEach(function (p) { var k = (p.contractedAt || "").slice(0, 7); if (!k) return; ys[k.slice(0, 4)] = 1; var t = amounts(p, c).total || 0; add(cp, k, 1); add(ap, k, t); if (paid(p)) add(pp, k, t); });
     var yl = Object.keys(ys).sort().reverse(); if (!S.cy || !ys[S.cy]) S.cy = cur;
     var sumY = function (o, y) { return Object.keys(o).filter(function (k) { return k.slice(0, 4) === y; }).reduce(function (a, k) { return a + o[k]; }, 0); };
     var nT = sumY(cp, S.cy), aT = sumY(ap, S.cy), pT = sumY(pp, S.cy), z = function (v, f) { return v ? (f ? won(v) : v) : '<span style="color:var(--mute)">-</span>'; };
@@ -967,7 +969,19 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       '<section class="card"><h2>계약서 “을” · 견적서 정보</h2><div class="ff">' + fld("상호", I("company.cname", c.company.cname), "wide") + fld("사업자등록번호", I("company.bizNo", c.company.bizNo)) + fld("전화", I("company.tel", c.company.tel)) + fld("팩스", I("company.fax", c.company.fax)) +
       fld("주소", I("company.caddr", c.company.caddr), "wide") + fld("입금 계좌 (계약서 9.계좌번호)", I("company.bank", c.company.bank)) + fld("예금주", I("company.acct", c.company.acct)) + fld("견적서 수신 기본값", I("recv", c.recv), "wide") + "</div></section>" +
       themeCard() + sealOne("seal", "사용인감 등록", "견적서와 계약서의 박영길 (인) 자리에 자동으로 찍힙니다.") +
-      '<section class="card"><h2>백업 내려받기 (JSON 파일)</h2><p class="note" style="margin-bottom:8px">용역·거래처·설정을 한 파일로 저장합니다. 자동 백업과 별개로 가끔 받아 두세요.</p><button type="button" class="btn pri" data-act="bkp-json">백업 파일 내려받기</button></section></div>';
+      '<section class="card"><h2>백업 내려받기 (JSON 파일)</h2><p class="note" style="margin-bottom:8px">용역·거래처·설정을 한 파일로 저장합니다. 자동 백업과 별개로 가끔 받아 두세요.</p><button type="button" class="btn pri" data-act="bkp-json">백업 파일 내려받기</button></section>' +
+      '<section class="card"><h2>자료 가져오기 (JSON 파일)</h2><p class="note" style="margin-bottom:8px">백업 파일이나 기존 계약 목록 파일을 한꺼번에 넣습니다. 이미 있는 항목(같은 번호)은 건드리지 않고 없는 것만 추가합니다.</p><button type="button" class="btn" data-act="imp">JSON 파일 선택</button><input type="file" id="imp-f" accept=".json,application/json" hidden></section></div>';
+  }
+
+  async function importFile(file) {
+    try {
+      if (!window.GW || !window.GW.bulkSet) return toast("이 화면에서는 가져오기를 쓸 수 없습니다.");
+      var d = JSON.parse(await file.text()), map = { projects: "p", clients: "c" }, items = [], skip = 0;
+      Object.keys(map).forEach(function (col) { Object.keys(d[col] || {}).forEach(function (id) { if (S.docs[map[col]].has(id)) skip++; else items.push({ col: col, id: id, data: d[col][id] }); }); });
+      if (!items.length) return toast(skip ? "새로 넣을 항목이 없습니다. (이미 있는 " + skip + "건)" : "가져올 자료가 없습니다.");
+      toast("가져오는 중… " + items.length + "건"); await window.GW.bulkSet(items);
+      toast(items.length + "건을 가져왔습니다." + (skip ? " (이미 있는 " + skip + "건은 그대로 둠)" : ""));
+    } catch (e) { toast(e && e.code === "server" ? e.message : "파일을 읽지 못했습니다. 올바른 자료 파일인지 확인하세요."); }
   }
 
   /* ---- 용역 상세 ---- */
@@ -1332,13 +1346,14 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       try { var rs = await window.GW.savePdf(pj.name || "기타", po.name, po.blob); po.drive = rs.url; toast("구글 드라이브에 저장했습니다."); } catch (e) { toast(e && e.code === "server" ? e.message : "드라이브에 저장하지 못했습니다."); }
       po.busy = false; if (S.pdf === po) dlgRender(); return;
     }
+    if (a === "imp") { var fi = document.getElementById("imp-f"); if (fi) fi.click(); return; }
     if (a === "pdf-dl") { if (S.pdf) await saveFile(S.pdf.name, S.pdf.blob); return; }
     if (a === "csv") return saveFile("건축물관리점검_계약관리대장.csv", new Blob([ledgerCsv()], { type: "text/csv" }));
   }
   function cell(v) { v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function ledgerCsv() {
     var c = cfg(), rows = [["No", "용역명", "관리주체", "점검구분", "연면적", "대지위치", "계약일", "점검완료일", "제출일", "생애이력 입력일", "용역비(공급가액)", "부가세", "합계금액", "계산서발행일", "입금일", "입금여부", "미수금", "누계 용역비", "비고"]];
-    ledgerRows().forEach(function (p) { var a = amounts(p, c); rows.push([p.no, p.name, p.client, p.ikind || "정기", p.area, p.site, p.contractedAt, p.siteAt || "", p.submitAt || "", p.lifeAt || "", a.fee == null ? "" : a.fee, a.vat == null ? "" : a.vat, a.total == null ? "" : a.total, p.invoiceAt || "", p.paidAt || "", a.fee == null ? "" : p.paidAt ? "입금완료" : "미입금", a.total == null ? "" : p.paidAt ? 0 : a.total, p.cum == null ? "" : p.cum, p.memo || ""]); });
+    ledgerRows().forEach(function (p) { var a = amounts(p, c); rows.push([p.no, p.name, p.client, p.ikind || "정기", p.area, p.site, p.contractedAt, p.siteAt || "", p.submitAt || "", p.lifeAt || "", a.fee == null ? "" : a.fee, a.vat == null ? "" : a.vat, a.total == null ? "" : a.total, p.invoiceAt || "", p.paidAt || "", a.fee == null ? "" : paid(p) ? "입금완료" : "미입금", a.total == null ? "" : paid(p) ? 0 : a.total, p.cum == null ? "" : p.cum, p.memo || ""]); });
     return "\ufeff" + rows.map(function (r) { return r.map(cell).join(","); }).join("\r\n");
   }
 
@@ -1356,6 +1371,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var t = e.target; if (!t.dataset) return;
     if (t.id === "theme-sel") { try { localStorage.setItem("theme", t.value); } catch (e2) {} if (t.value === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t.value); return; }
     if (/^seal-f-/.test(t.id)) { var sfl = t.files && t.files[0]; t.value = ""; if (sfl) sealFile(sfl, t.dataset.k); return; }
+    if (t.id === "imp-f") { var f0 = t.files && t.files[0]; t.value = ""; if (f0) importFile(f0); return; }
     if (t.dataset.s) { S[t.dataset.s] = t.type === "checkbox" ? t.checked : t.value; S.page = 1; return render(); }
     if (t.dataset.pf) { edit("p", S.sel, setPath({}, t.dataset.pf, t.checked ? "1" : ""), 0); return render(); }
     if (t.dataset.ck) { edit("p", S.sel, setPath({}, "ck." + t.dataset.ck + ".i" + t.dataset.i, t.checked ? "1" : ""), 0); return render(); }
