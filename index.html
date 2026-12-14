@@ -597,13 +597,13 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     { k: "requestedAt", t: "접수 (구청 점검 통보)", h: "관리주체에게 점검대상 통보가 온 날" },
     { k: "quoteSentAt", t: "견적 송부", h: "용역비 산출서 + 자료 제공 목록 + 업무순서표" },
     { k: "contractedAt", t: "계약 체결 (계약일)" },
-    { k: "invoiceAt", t: "계산서 발행" },
-    { k: "paidAt", t: "용역비 입금 확인", h: "착수 전 계약금 전액 입금 요청" },
     { k: "dataAt", t: "자료 수령", h: "사용승인도면·대장·기존 보고서 등" },
     { k: "siteAt", t: "현장점검 완료 (점검을 마친 날)", h: "이 날부터 30일 이내 보고" },
     { k: "reportAt", t: "보고서 작성 · 관리주체 확인 요청" },
     { k: "ownerOkAt", t: "관리주체 확인 완료" },
-    { k: "submitAt", t: "보고서 제출 (관리주체 · 구청)" },
+    { k: "invoiceAt", t: "계산서 발행" },
+    { k: "paidAt", t: "용역비 입금 확인", h: "보고서 제출 전에 입금 확인" },
+    { k: "submitAt", t: "보고서 제출 (관리주체 · 구청)", h: "입금 확인 후 제출" },
     { k: "lifeAt", t: "생애이력 정보체계 입력" }
   ];
   var CK_CONTRACT = ["계약서 2부", "사용인감 도장", "사업자등록증 사본", "통장사본 (국민은행)", "건축주 사업자등록증 받기", "구청 점검 통보 공문 촬영", "소방·전기·승강기·저수조·정화조 점검 주기 확인", "구조변경·용도변경·구조적 결함 유무 청문"];
@@ -769,7 +769,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var chips = [];
     if (due && !p.submitAt) { var n = diffDays(due, today()); chips.push({ t: (n < 0 ? "보고기한 " + (-n) + "일 초과" : n === 0 ? "오늘 보고기한" : "보고 D-" + n) + " (" + sd(due) + ")", k: n < 0 ? "bad" : n <= 7 ? "warn" : "info" }); }
     if (p.deadline && !p.siteAt) { var m = diffDays(p.deadline, today()); chips.push({ t: m < 0 ? "점검기한 " + (-m) + "일 지남" : "점검기한 D-" + m, k: m < 0 ? "bad" : m <= 14 ? "warn" : "info" }); }
-    if (p.contractedAt && !paid(p)) chips.push({ t: "입금 전", k: "warn" });
+    if (p.contractedAt && !paid(p)) chips.push({ t: "입금 전", k: p.ownerOkAt ? "warn" : "info" });
     if (p.contractedAt && !p.dataAt) chips.push({ t: "자료 미수령", k: "warn" });
     if (!done && supOpenN) chips.push({ t: "보완 " + supOpenN, k: "warn" });
     if (p.submitAt && !p.lifeAt) chips.push({ t: "생애이력 미입력", k: "warn" });
