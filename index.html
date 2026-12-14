@@ -1025,10 +1025,11 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function bldPatch(x, p) {
     var site = x.plat.replace(/\s*번지\s*$/, "").replace(/번지/, "").trim(), useMain = x.use.replace(/^제\d종/, ""), others = x.etc.split(/[,，\s]+/).filter(function (t) { return t && t.replace(/^제\d(,\d)?종/, "") !== useMain; });
     var apr = /^\d{8}$/.test(x.apr) ? x.apr.slice(0, 4) + "-" + x.apr.slice(4, 6) + "-" + x.apr.slice(6, 8) : "";
-    var o = { bld: x.name, site: site, area: x.area ? String(x.area) : "", floors: (x.down ? "지하 " + x.down + "층, " : "") + (x.up ? "지상 " + x.up + "층" : ""), approvedAt: apr,
+    var nm = /^\S*[동리가로]\s*\d+(-\d+)?(번지)?$/.test(x.name.trim()) ? "" : x.name.trim();   /* 명칭이 지번뿐이면 이름 없음으로 */
+    var o = { bld: nm, site: site, area: x.area ? String(x.area) : "", floors: (x.down ? "지하 " + x.down + "층, " : "") + (x.up ? "지상 " + x.up + "층" : ""), approvedAt: apr,
       useMain: useMain, useLabel: useMain ? useMain + (others.length ? " 외" : "") : "" };
     var ui = bldUseIdx(x.use); if (ui >= 0) o.useCoef = String(ui);
-    if (!String(p.name || "").trim()) { var lot = (site.match(/(\S+[동리가])\s+(\S+)$/) || []).slice(1).join(""); o.name = (x.name ? x.name + (lot ? "(" + lot + ")" : "") : lot || site) + " 건축물관리점검용역"; }
+    if (!String(p.name || "").trim()) { var lot = (site.match(/(\S+[동리가])\s+(\S+)$/) || []).slice(1).join(""); o.name = (nm ? nm + (lot ? "(" + lot + ")" : "") : lot || site) + " 건축물관리점검용역"; }
     Object.keys(o).forEach(function (k) { if (o[k] === "" || o[k] == null) delete o[k]; });
     return o;
   }
