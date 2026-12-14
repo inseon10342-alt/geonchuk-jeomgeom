@@ -1053,9 +1053,6 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       '<div class="dgrid">' + [["견적서 (갑지 + 산출서)", "quote-xlsx", "엑셀", "quote-pdf"], ["계약서", "ct-hwp", "한글", "ct-pdf"]].map(function (x) {
         return '<div class="drow"><span class="dn">' + x[0] + '</span><button type="button" class="btn" data-act="' + x[1] + '"' + dis + ">" + x[2] + '</button><button type="button" class="btn pri" data-act="' + x[3] + '"' + dis + ">PDF</button></div>"; }).join("") + "</div>" +
       '<p class="note" id="docnote" style="margin-top:8px">' + (S.gen ? esc(S.gen) : "견적서 날짜는 「견적 송부」일, 계약서 날짜는 「계약 체결」일이 들어갑니다(비어 있으면 오늘). 사용인감은 설정에서 등록하면 박영길 (인) 자리에 찍힙니다.") + "</p></section>";
-    colR += '<section class="card o5"><h2>계약 준비물 · 청문</h2>' + ckList(p, "contract", CK_CONTRACT) + "</section>";
-    colR += '<section class="card o5"><h2>자료 제공 목록 <small>견적서 계약조건 - 자료 목록</small></h2>' + dataList(p) + "</section>";
-    colL += '<section class="card o5"><h2>현장조사 촬영 항목</h2>' + ckList(p, "site", CK_SITE) + "</section>";
     var SUP = Object.keys(p.sup || {}).map(function (id) { var x = p.sup[id]; x.id = id; return x; }).filter(function (x) { return !x.del; }).sort(function (a, b) { return (a.reqAt || "").localeCompare(b.reqAt || ""); });
     colL += '<section class="card o7"><div class="bar" style="margin:0"><h2>관리주체 확인 · 보완 요청</h2><span class="note">' + SUP.length + '회 · 미완료 ' + k.supOpenN + '건</span><span class="sp"></span><button type="button" class="btn sm pri" data-act="sup-add">보완 요청 추가</button></div>' +
       (SUP.length ? SUP.slice().reverse().map(function (x) { var i = SUP.indexOf(x), f = function (kk, v, o2) { return inp("p", p.id, "sup." + x.id + "." + kk, v, o2); }, ov = !x.doneAt && x.dueAt && x.dueAt < today();
@@ -1064,8 +1061,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
           fld("요청일", f("reqAt", x.reqAt, { t: "date" })) + fld("요청 방법", selc("p", p.id, "sup." + x.id + ".via", x.via, ["전화", "이메일", "방문", "공문"])) + fld("요청 내용 (관리주체가 수정·보완을 요청한 사항, 즉시 시정한 사항 등)", f("content", x.content), "wide") +
           fld("처리 기한", f("dueAt", x.dueAt, { t: "date" })) + fld("반영 완료일", f("doneAt", x.doneAt, { t: "date" })) + fld("비고", f("memo", x.memo), "wide") + "</div></div>";
       }).join("") : '<p class="note" style="margin-top:8px">보고서를 관리주체에게 확인받는 과정에서 수정·보완 요청이 오면 기록하세요. (매뉴얼: 관리자가 점검보고서·점검표를 확인하고 수정·보완을 요청할 수 있음)</p>') + "</section>";
-    var DT = [["a", "개요·용역비", "개요"], ["b", "진행·서류", "진행"], ["c", "체크리스트", "체크"], ["s", "관리주체 확인" + (SUP.length ? " (" + SUP.length + ")" : ""), "보완" + (SUP.length ? " " + SUP.length : "")]];
-    if (!S.dtab) S.dtab = "a";
+    var DT = [["a", "개요·용역비", "개요"], ["b", "진행·서류", "진행"], ["s", "관리주체 확인" + (SUP.length ? " (" + SUP.length + ")" : ""), "보완" + (SUP.length ? " " + SUP.length : "")]];
+    if (!S.dtab || S.dtab === "c") S.dtab = "a";
     return h0 + '<nav class="tabs dtabs" aria-label="용역 상세 탭">' + DT.map(function (t) { return '<button type="button" class="tab" data-act="dtab" data-v="' + t[0] + '" aria-current="' + (S.dtab === t[0]) + '"><span class="lf">' + t[1] + '</span><span class="ls">' + t[2] + "</span></button>"; }).join("") + '</nav><div class="dcols" data-t="' + S.dtab + '"><div class="dcol">' + colL + '</div><div class="dcol">' + colR + '</div></div></div>';
   }
 
