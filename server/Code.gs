@@ -268,7 +268,7 @@ function landInfo_(q, plat, pnuIn) {
   const rows = vr.rows; if (!rows.length) return { data: null, msg: '자료 없음' };
   rows.sort(function (a, b) { return String(b.stdrYear || '') + String(b.stdrMt || '') < String(a.stdrYear || '') + String(a.stdrMt || '') ? -1 : 1; });
   const r = rows[0], t = function (v) { return String(v == null ? '' : v).trim(); };
-  return { data: { pnu: pnu, year: t(r.stdrYear), road: t(r.roadSideCodeNm), jimok: t(r.lndcgrCodeNm), zone: t(r.prposArea1Nm), use: t(r.ladUseSittnNm), shape: t(r.tpgrphFrmCodeNm), height: t(r.tpgrphHgCodeNm) }, msg: '' };
+  return { data: { pnu: pnu, year: t(r.stdrYear), area: Number(r.lndpclAr) || 0, road: t(r.roadSideCodeNm), jimok: t(r.lndcgrCodeNm), zone: t(r.prposArea1Nm), use: t(r.ladUseSittnNm), shape: t(r.tpgrphFrmCodeNm), height: t(r.tpgrphHgCodeNm) }, msg: '' };
 }
 function testLand() {   // 실행 → 로그 확인 (키 값은 찍지 않음)
   const r = bldInfoCore_('1153011100102770009');
@@ -369,7 +369,7 @@ function bldInfoCore_(pk) {
         const b4 = String(a.atchBun || '').trim(), j4 = String(a.atchJi || '').trim(); if (!b4 || atch.length >= 5) return;
         const sg = String(a.atchSigunguCd || q.sigunguCd).trim(), bj = String(a.atchBjdongCd || q.bjdongCd).trim(), pg = String(a.atchPlatGbCd || '0').trim(), key = sg + bj + pg + b4 + j4; if (seenA[key]) return; seenA[key] = 1;
         const jb = (pg === '1' ? '산 ' : '') + Number(b4) + (Number(j4) ? '-' + Number(j4) : ''), li = land.data || land.msg ? landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4) : { data: null };
-        atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '' }); });
+        atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '', area: li.data ? li.data.area : 0 }); });
       return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, apt: ap.data, 
         warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : ''].filter(String) };
     }

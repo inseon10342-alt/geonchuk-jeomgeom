@@ -1132,7 +1132,14 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       return "<tr><td>" + esc(e.ho || "") + "호기</td><td>" + esc(e.no) + "</td><td>" + esc([e.kind, e.form].filter(Boolean).join(" · ")) + "</td><td>" + esc([e.cap, e.sect].filter(Boolean).join(" · ")) + "</td><td" + (exp ? ' style="color:#B42318"' : "") + ">" + esc((e.from || "") + " ~ " + (e.to || "")) + "</td><td>" + esc([e.last, e.lastKind, e.result].filter(Boolean).join(" ")) + "</td><td>" + esc(e.mnt || "") + (warn.length ? '<br><span class="note" style="color:#B54708">' + esc(warn.join(" · ")) + "</span>" : "") + "</td></tr>"; }).join("");
     return fldd("승강기 (승강기안전공단 등록)", '<div class="ro">' + head + "</div>" + (rows ? '<div class="tw" style="margin-top:6px"><table class="t"><thead><tr><th>호기</th><th>승강기번호</th><th>종류</th><th>인승·운행구간</th><th>검사 유효기간</th><th>최종검사</th><th>유지보수</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : ""), "wide");
   }
-  function landHTML(p) { return roadSideHTML(p) + roadPlanHTML(p) + atchHTML(p); }
+  function landHTML(p) { return roadSideHTML(p) + roadPlanHTML(p) + atchHTML(p) + areaCmpHTML(p); }
+  function areaCmpHTML(p) {   /* 토지(필지) 면적 합 ↔ 대장 대지면적 */
+    var L = p.land, A = (p.atch || []).filter(function (a) { return a.jibun; }); if (!L || !L.area) return "";
+    var sum = L.area + A.reduce(function (t, a) { return t + (Number(a.area) || 0); }, 0), miss = A.some(function (a) { return !Number(a.area); }), site = Number(pre(p).B_SITE) || 0;
+    var r2 = function (v) { return Math.round(v * 100) / 100; }, diff = site ? r2(sum - site) : null;
+    return '<p class="note wide est">토지 면적: 본번 ' + r2(L.area) + "㎡" + A.map(function (a) { return " + " + esc(a.jibun) + " " + (Number(a.area) ? r2(a.area) + "㎡" : "?"); }).join("") + " = <b>" + r2(sum) + "㎡</b>" +
+      (site ? " · 대장 대지면적 " + site + "㎡ → " + (miss ? "부속지번 면적 일부 없음" : Math.abs(diff) < 0.5 ? "같음" : '<span style="color:#B54708">차이 ' + (diff > 0 ? "+" : "") + diff + "㎡ — 대지 분할·합병·도로 편입 등 확인</span>") : "") + "</p>";
+  }
   function roadPlanHTML(p) {   /* 토지이용계획: 도시계획도로(폭 범위) 접함·저촉 */
     var R = (p.landUse || []).filter(function (x) { return /[광대중소]로\s*\d\s*류|광로|도로/.test(x.nm); }); if (!R.length) return "";
     return '<p class="note wide est">토지이용계획 도시계획도로: ' + R.map(function (x) { return "<b>" + esc(x.nm) + "</b>" + (x.c ? " (" + esc(x.c) + ")" : ""); }).join(", ") + (R.some(function (x) { return /폭/.test(x.nm); }) ? " — 대지 전면도로 폭의 법정 범위" : " — 도로 등급·폭 범위 지정 없음 (배치도·지적도로 확인)") + "</p>";
