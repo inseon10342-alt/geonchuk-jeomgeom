@@ -552,11 +552,11 @@ function testCad() {
 // 건물에너지(건축HUB) · 급경사지(안전정보 통합공개) 확인용: 실행 → 로그 전달 (키 값은 찍지 않음)
 function testMore() {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(), k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key);
-  const raw = function (u) { let t = ''; try { t = UrlFetchApp.fetch(u, { muteHttpExceptions: true }).getContentText(); } catch (e) { t = '연결 실패 ' + e; } return t.replace(/\s+/g, ' ').slice(0, 600); };
-  const q = 'sigunguCd=11530&bjdongCd=11100&bun=0277&ji=0009&platGbCd=0';
-  [['BldEngyHubService', 'getBeElctyUsgInfo'], ['BldEngyHubService', 'getBeGasUsgInfo']].forEach(function (s) {
-    Logger.log('에너지 ' + s[1] + ' → ' + raw('https://apis.data.go.kr/1613000/' + s[0] + '/' + s[1] + '?serviceKey=' + k + '&' + q + '&useYm=202511&_type=json&numOfRows=10&pageNo=1'));
+  const raw = function (u) { let t = ''; try { t = UrlFetchApp.fetch(u, { muteHttpExceptions: true }).getContentText(); } catch (e) { t = '연결 실패 ' + e; } return t.replace(/\s+/g, ' ').slice(0, 700); };
+  const q = 'sigunguCd=11530&bjdongCd=11100&bun=0277&ji=0009&platGbCd=0&_type=json&numOfRows=30&pageNo=1';
+  ['getBeElctyUsgInfo', 'getBeGasUsgInfo'].forEach(function (op) {
+    const B = 'https://apis.data.go.kr/1613000/BldEngyHubService/' + op + '?serviceKey=' + k + '&' + q;
+    Logger.log(op + ' (2025-11) → ' + raw(B + '&useYm=202511'));
+    Logger.log(op + ' (사용년월 없이) → ' + raw(B));
   });
-  const x = raw('https://apis.data.go.kr/1741000/FcltsSafetyInfoService2025/getFcltsInfoSearch_4?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=50&fclts_nm=' + encodeURIComponent('천왕'));
-  Logger.log('천왕 시설 → ' + x);
 }
