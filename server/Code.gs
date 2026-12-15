@@ -427,14 +427,16 @@ function bldInfoCore_(pk) {
       const land = landInfo_(q, plat);   // 브이월드 토지특성(도로접면 등) · 키 없으면 null
       const lu = landUse_(pnuOf_(q, plat));   // 토지이용계획(도시계획도로 폭)
       // 부속지번 → 각 필지 도로접면 (최대 5필지)
-      const aj = bldFetch_(url(base, 'getBrAtchJibunInfo', plat, 50)), atch = [], seenA = {};
+      const aj = bldFetch_(url(base, 'getBrAtchJibunInfo', plat, 50)), atch = [], seenA = {}, atchPnus = [];
       (aj.items || []).forEach(function (a) {
         const b4 = String(a.atchBun || '').trim(), j4 = String(a.atchJi || '').trim(); if (!b4 || atch.length >= 5) return;
         const sg = String(a.atchSigunguCd || q.sigunguCd).trim(), bj = String(a.atchBjdongCd || q.bjdongCd).trim(), pg = String(a.atchPlatGbCd || '0').trim(), key = sg + bj + pg + b4 + j4; if (seenA[key]) return; seenA[key] = 1;
         const jb = (pg === '1' ? '산 ' : '') + Number(b4) + (Number(j4) ? '-' + Number(j4) : ''), li = land.data || land.msg ? landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4) : { data: null };
+        atchPnus.push(sg + bj + (pg === '1' ? '2' : '1') + b4 + j4);
         atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '', area: li.data ? li.data.area : 0 }); });
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, apt: ap.data, blcm: bh.rows, draw: bd.rows, safety: sf.data, 
-        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : '', bh.msg ? '생애이력: ' + bh.msg : '', bd.msg ? '도면: ' + bd.msg : '', sf.msg ? '안전정보: ' + sf.msg : ''].filter(String) };
+      const cr = cadRoads_([pnuOf_(q, plat)].concat(atchPnus));   // 지적도 기준 도로 면
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, apt: ap.data, blcm: bh.rows, draw: bd.rows, safety: sf.data, cad: cr.data, 
+        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : '', bh.msg ? '생애이력: ' + bh.msg : '', bd.msg ? '도면: ' + bd.msg : '', sf.msg ? '안전정보: ' + sf.msg : '', cr.msg || ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
@@ -491,6 +493,40 @@ function sharedLen_(siteRings, roadRings, tol) {   // 대지 경계선 중 도�
       if (roadRings.some(function (rr) { for (let k = 0; k < rr.length - 1; k++) if (segDist_(p, rr[k], rr[k + 1]) < tol) return true; return false; })) len += d / n; } } });
   return len;
 }
+function inRings_(p, rings) {   // 짝홀 규칙 (구멍 포함)
+  let c = false; rings.forEach(function (r) { for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } }); return c;
+}
+// 지적도 기준 도로 면: 대지 경계 중 도로 필지와 맞닿은 부분을 방향별로 묶어 면마다 길이·폭(대지 경계에서 직각으로 도로 필지 건너편까지)
+function cadRoads_(pnus) {
+  const key = String(P.getProperty('VWORLD_KEY') || '').trim(); if (!key) return { data: null, msg: '' };
+  const site = [], sitePolys = []; let bb = [1e12, 1e12, -1e12, -1e12], err = '';
+  pnus.forEach(function (pn) { const r = vwData_('LP_PA_CBND_BUBUN', '&attrFilter=' + encodeURIComponent('pnu:=:' + pn)); if (r.err) { err = r.err; return; }
+    const f = r.feats[0]; if (!f) return; polysOf_(f.geometry).forEach(function (poly) { sitePolys.push(poly); poly.forEach(function (ring) { site.push(ring); ring.forEach(function (c) { bb = [Math.min(bb[0], c[0]), Math.min(bb[1], c[1]), Math.max(bb[2], c[0]), Math.max(bb[3], c[1])]; }); }); }); });
+  if (!site.length) return { data: null, msg: err ? '지적도: ' + err : '' };
+  const nb = vwData_('LP_PA_CBND_BUBUN', '&geomFilter=' + encodeURIComponent('BOX(' + (bb[0] - 60) + ',' + (bb[1] - 60) + ',' + (bb[2] + 60) + ',' + (bb[3] + 60) + ')'));
+  if (nb.err) return { data: null, msg: '지적도: ' + nb.err };
+  const inSite = function (p) { return sitePolys.some(function (poly) { return inRings_(p, poly); }); };
+  const faces = [];
+  nb.feats.filter(function (f) { return /도$/.test(String(f.properties.jibun || '').trim()) && pnus.indexOf(String(f.properties.pnu)) < 0; }).forEach(function (f) {
+    const rr = [], polys = polysOf_(f.geometry); polys.forEach(function (poly) { poly.forEach(function (r) { rr.push(r); }); });
+    const inRoad = function (p) { return polys.some(function (poly) { return inRings_(p, poly); }); };
+    const samples = [];
+    site.forEach(function (ring) { for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 0.05) continue;
+      const ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, n = Math.max(1, Math.round(d / 0.5)), ang = (Math.atan2(uy, ux) * 180 / Math.PI + 180) % 180;
+      for (let s = 0; s < n; s++) { const t = (s + 0.5) / n, p = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+        // 바깥쪽 법선 (대지 밖이면서 도로 필지 안인 쪽)
+        let nx = -uy, ny = ux; if (inSite([p[0] + nx * 0.3, p[1] + ny * 0.3])) { nx = -nx; ny = -ny; }
+        if (!inRoad([p[0] + nx * 0.3, p[1] + ny * 0.3])) continue;   // 이 점 바깥이 이 도로 필지가 아니면 제외 (모서리 오차 제거)
+        let w = 0.3; while (w < 80 && inRoad([p[0] + nx * (w + 0.25), p[1] + ny * (w + 0.25)])) w += 0.25;
+        samples.push({ len: d / n, ang: ang, w: w }); } } });
+    // 방향별로 묶기 (30° 이내 같은 면)
+    const groups = [];
+    samples.forEach(function (sm) { let g = groups.filter(function (g) { const df = Math.abs(g.ang - sm.ang); return Math.min(df, 180 - df) < 30; })[0]; if (!g) { g = { ang: sm.ang, len: 0, ws: [] }; groups.push(g); } g.len += sm.len; g.ws.push(sm.w); });
+    groups.filter(function (g) { return g.len >= 2; }).forEach(function (g) { g.ws.sort(function (x, y) { return x - y; }); faces.push({ road: String(f.properties.jibun || '').replace(/\s+/g, ' ').trim(), len: Math.round(g.len * 10) / 10, width: Math.round(g.ws[Math.floor(g.ws.length / 2)] * 10) / 10 }); });
+  });
+  faces.sort(function (a, b) { return b.width - a.width || b.len - a.len; });
+  return { data: faces, msg: '' };
+}
 function testCad() {
   const pnus = ['1153011100102770009', '1153011100102770010', '1153011100102770011'];   // 본번 + 부속지번
   const site = []; let bb = [1e12, 1e12, -1e12, -1e12];
@@ -508,6 +544,7 @@ function testCad() {
     const rings = []; polysOf_(f.geometry).forEach(function (poly) { poly.forEach(function (r) { rings.push(r); }); });
     const L = sharedLen_(site, rings, 0.5); if (L > 0.5) Logger.log('도로 필지 ' + f.properties.jibun + ' · 대지와 접한 길이 ≈ ' + L.toFixed(1) + 'm');
   });
+  Logger.log('면별 결과: ' + JSON.stringify(cadRoads_(pnus)));
   const rd = vwData_('LT_L_SPRD', '&geomFilter=' + encodeURIComponent(box));   // 도로명주소 도로구간(도로폭 항목 확인용)
   Logger.log('도로구간 → ' + (rd.err ? '실패: ' + rd.err : rd.feats.length + '건 · 속성 예: ' + JSON.stringify(rd.feats.slice(0, 3).map(function (f) { return f.properties; }))));
 }
