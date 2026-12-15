@@ -1081,8 +1081,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     return o;
   }
   function pmsLines(R) {   /* 건축인허가 이력(신축 제외) → 변동사항 줄 */
-    var seen = {}; return (Array.isArray(R && R.pms) ? R.pms : []).filter(function (r) { var k = r.day + r.kind; if (!r.kind || /신축/.test(r.kind) || seen[k]) return false; seen[k] = 1; return true; })
-      .sort(function (a, b) { return a.day < b.day ? -1 : 1; }).map(function (r) { return ymd(r.day) + " " + r.kind + (r.use ? " (주용도 " + r.use + ")" : "") + " · 건축인허가"; });
+    var seen = {}; return (Array.isArray(R && R.pms) ? R.pms : []).filter(function (r) { var k = r.day + r.kind + (r.day ? "" : r.use); if (!r.kind || /신축/.test(r.kind) || seen[k]) return false; seen[k] = 1; return true; })
+      .sort(function (a, b) { return (a.day || "9") < (b.day || "9") ? -1 : 1; }).map(function (r) { return (ymd(r.day) || "허가일 없음") + " " + r.kind + (r.use ? " (주용도 " + r.use + ")" : "") + " · 건축인허가"; });
   }
   function addYears(d, n) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return ""; return (Number(d.slice(0, 4)) + n) + d.slice(4); }
   function chkInfo(p) {   /* 생애이력시스템 정기점검 이력 → 직전 점검·다음 점검(참고)·20년 이후 이력 */
