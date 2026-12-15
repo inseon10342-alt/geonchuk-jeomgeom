@@ -298,6 +298,25 @@ function testElv() {   // 실행 → 로그 전달 (키 값은 찍지 않음)
     Logger.log(op + ' (' + no + ') → ' + (x.msg ? '실패: ' + x.msg : x.items.length + '건 · ' + JSON.stringify(x.items.slice(0, 3))));
   });
 }
+// 공동주택(K-apt): 법정동 단지목록(V4) → 기본정보(V6)의 kaptAddr 지번이 대장과 같은 단지 → 상세정보(V6)
+function aptInfo_(q, bname) {
+  const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(); if (!key) return { data: null, msg: '' };
+  const k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key), A = 'https://apis.data.go.kr/1613000/';
+  const L = bldFetch_(A + 'AptListService4/getLegaldongAptList4?serviceKey=' + k + '&bjdCode=' + q.sigunguCd + q.bjdongCd + '&numOfRows=200&pageNo=1');
+  if (L.msg) return { data: null, msg: L.msg };
+  const jb = Number(q.bun) + (Number(q.ji) ? '-' + Number(q.ji) : ''), re = new RegExp('(^|\\s)' + jb.replace('-', '\\-') + '(\\s|번지|$)');
+  const nm = String(bname || '').replace(/\s|아파트/g, '');
+  const C = L.items.slice().sort(function (a, b) { const f = function (x) { const n = String(x.kaptName || '').replace(/\s|아파트/g, ''); return nm && (n.indexOf(nm) >= 0 || nm.indexOf(n) >= 0) ? 0 : 1; }; return f(a) - f(b); }).slice(0, 30);
+  for (let i = 0; i < C.length; i++) {
+    const b = bldFetch_(A + 'AptBasisInfoServiceV6/getAphusBassInfoV6?serviceKey=' + k + '&kaptCode=' + C[i].kaptCode);
+    if (b.msg) return { data: null, msg: b.msg };
+    const x = b.items[0]; if (!x || !re.test(String(x.kaptAddr || ''))) continue;
+    const d = bldFetch_(A + 'AptBasisInfoServiceV6/getAphusDtlInfoV6?serviceKey=' + k + '&kaptCode=' + C[i].kaptCode), y = (d.items || [])[0] || {}, t = function (v) { return String(v == null ? '' : v).trim(); };
+    return { data: { code: t(x.kaptCode), name: t(x.kaptName), addr: t(x.kaptAddr), hh: Number(x.kaptdaCnt) || 0, ho: Number(x.hoCnt) || 0, dong: t(x.kaptDongCnt), mgr: t(x.codeMgrNm), heat: t(x.codeHeatNm), sale: t(x.codeSaleNm), type: t(x.codeAptNm), used: t(x.kaptUsedate), top: t(x.ktownFlrNo || x.kaptTopFloor),
+      elev: y.kaptdEcnt == null ? null : Number(y.kaptdEcnt) || 0, mgrCo: t(y.kaptCcompany), alarm: t(y.codeFalarm), struct: t(y.codeStr) }, msg: '' };
+  }
+  return { data: null, msg: L.items.length ? '지번이 같은 단지 없음 (공동주택관리정보시스템 미가입일 수 있음)' : '' };
+}
 function bldInfoCore_(pk) {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim();
   if (!key) return { ok: false, msg: '서버에 공공데이터 인증키가 없습니다. Apps Script 스크립트 속성에 DATA_GO_KR_KEY 를 넣어 주세요.' };
@@ -336,6 +355,8 @@ function bldInfoCore_(pk) {
       const day8 = function (r) { const ks = ['archPmsDay', 'pmsDay', 'imprprPmsDay', 'realStcnsDay', 'useAprDay']; for (let i = 0; i < ks.length; i++) { const v = String(r[ks[i]] || '').trim(); if (/^\d{8}$/.test(v)) return v; } return ''; };   // crtnDay(자료 등록일)는 변동일이 아니므로 쓰지 않음
       const pms = (pa.msg && pi.msg) ? null : [].concat((pa.items || []).map(function (r) { return { day: day8(r), kind: String(r.archGbCdNm || '').trim(), use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; }),
         (pi.items || []).map(function (r) { return { day: day8(r), kind: '대수선', use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; })).filter(function (r) { return r.kind; });   // 허가일 없는 건도 '허가일 없음'으로 남김
+      const i0 = items[0] || {}, isApt = /공동주택|아파트|연립|다세대|기숙사/.test(i0.use + ' ' + i0.etc) || Number((i0.raw || {}).hhldCnt) > 0;
+      const ap = isApt ? aptInfo_(q, bname || i0.name) : { data: null, msg: '' };   // 공동주택일 때만
       const ev = elevList_(items[0] ? items[0].plat : '', bname || (items[0] ? items[0].name : ''));   // 승강기 목록(공단)
       const land = landInfo_(q, plat);   // 브이월드 토지특성(도로접면 등) · 키 없으면 null
       const lu = landUse_(pnuOf_(q, plat));   // 토지이용계획(도시계획도로 폭)
@@ -346,8 +367,8 @@ function bldInfoCore_(pk) {
         const sg = String(a.atchSigunguCd || q.sigunguCd).trim(), bj = String(a.atchBjdongCd || q.bjdongCd).trim(), pg = String(a.atchPlatGbCd || '0').trim(), key = sg + bj + pg + b4 + j4; if (seenA[key]) return; seenA[key] = 1;
         const jb = (pg === '1' ? '산 ' : '') + Number(b4) + (Number(j4) ? '-' + Number(j4) : ''), li = land.data || land.msg ? landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4) : { data: null };
         atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '' }); });
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, 
-        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : ''].filter(String) };
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, apt: ap.data, 
+        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
