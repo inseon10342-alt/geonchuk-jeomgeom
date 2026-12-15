@@ -1130,7 +1130,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var yn = function (k) { return selc("p", p.id, "pre." + k, q[k] === "모름" ? "" : (q[k] || ""), [["", "모름"], "예", "아니오"]); };
     var bd = baseDateOf(p);
     var top = linkHTML(p);
-    var h = top + '<section class="card o8"><div class="bar" style="margin:0"><h2>① 건축물대장 (표제부)</h2><span class="sp"></span><button type="button" class="btn pri" data-act="bld-load"' + (S.bldBusy ? " disabled" : "") + ">" + (S.bldBusy ? "불러오는 중…" : "대장 불러오기") + "</button></div>" +
+    var h = top + '<section class="card o8"><div class="bar" style="margin:0"><h2>① 건축물대장 (표제부)</h2><span class="sp"></span>' + (S.confirmDel === "r" + p.id ? '<span class="confirm">사전정보 ①②③·변동사항·기준일·정기점검 이력을 모두 비울까요? (개요·용역비·점검 정보는 그대로)<button type="button" class="btn bad" data-act="pre-reset-yes">비우기</button><button type="button" class="btn" data-act="del-no">취소</button></span>' : '<button type="button" class="btn" data-act="pre-reset">사전정보 초기화</button>') +
+      '<button type="button" class="btn pri" data-act="bld-load"' + (S.bldBusy ? " disabled" : "") + ">" + (S.bldBusy ? "불러오는 중…" : "대장 불러오기") + "</button></div>" +
       '<p class="note">고유번호 ' + (p.bldPk ? esc(p.bldPk) : "없음 (개요 탭에서 입력)") + " · 불러오면 대장에서 오는 칸을 대장 값으로 채웁니다. 조경·도로·설비처럼 직접 넣는 칸은 그대로 둡니다.</p>" + (S.dtab === "p" ? bldResHTML(p) : "") +
       '<div class="ff" style="margin-top:10px">' + ro("건축물 명칭", p.bld) + ro("대지위치", p.site, "wide") + ro("연면적 (㎡)", p.area) + ro("사용승인일", p.approvedAt) +
       PRE_A.map(function (a) { return fld(a[1], I("pre." + a[0], q[a[0]], { t: a[3] || "text" }), a[2] || ""); }).join("") + fld("내진설계 적용 여부", yn("B_SEIS")) +
@@ -1544,6 +1545,9 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       catch (er) { var ta = document.createElement("textarea"); ta.value = pj; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); var okc = false; try { okc = document.execCommand("copy"); } catch (e2) {} ta.remove(); toast(okc ? "현장앱용 JSON을 복사했습니다." : "복사가 막혀 있습니다. 아래 미리보기에서 직접 복사하세요."); }
       return;
     }
+    if (a === "pre-reset") { S.confirmDel = "r" + S.sel; return render(); }
+    if (a === "pre-reset-yes") { var rp = get("p", S.sel), clr = {}; Object.keys(rp.pre || {}).forEach(function (k) { clr[k] = ""; });   /* 저장된 사전입력 키(예전 키 포함)를 모두 빈 값으로 */
+      edit("p", S.sel, { pre: clr, chkHist: null, chkHistAt: "" }, 0); S.confirmDel = null; S.bldRes = null; toast("사전정보를 비웠습니다. 대장 불러오기로 다시 채울 수 있습니다."); return render(); }
     if (a === "bld-sel") { if (S.bldRes) S.bldRes.sel = +b.dataset.i; return render(); }
     if (a === "bld-close") { S.bldRes = null; return render(); }
     if (a === "bld-apply") { var ap = get("p", S.sel); if (!S.bldRes || !S.bldRes.items) return; var pt2 = bldPatch(S.bldRes.items[S.bldRes.sel || 0], ap), y2 = yearsOf(Object.assign({}, ap, pt2)), msg = "대장 값을 입력했습니다. 용역비가 다시 계산됩니다.";
