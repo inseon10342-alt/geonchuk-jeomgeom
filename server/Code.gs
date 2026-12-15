@@ -368,5 +368,5 @@ function testApt() {
   let code = '';
   tries.forEach(function (t) { const x = raw(t[1]); Logger.log(t[0] + ' → ' + x); if (!code) { const m = x.match(/"kaptCode"\s*:\s*"([^"]+)"|<kaptCode>([^<]+)</); if (m) code = m[1] || m[2]; } });
   if (!code) { Logger.log('단지코드를 못 찾음'); return; }
-  ['getAphusBassInfoV5', 'getAphusDtlInfoV5'].forEach(function (op) { Logger.log(op + ' (' + code + ') → ' + raw('https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/' + op + '?serviceKey=' + k + '&kaptCode=' + code)); });
+  ['getAphusBassInfoV6', 'getAphusDtlInfoV6'].forEach(function (op) { Logger.log(op + ' (' + code + ') → ' + raw('https://apis.data.go.kr/1613000/AptBasisInfoServiceV6/' + op + '?serviceKey=' + k + '&kaptCode=' + code)); });
 }
