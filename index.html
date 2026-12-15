@@ -1069,9 +1069,12 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     [["C_INT", r.itgBldGrade || r.itgBldCert], ["C_GREEN", r.gnBldGrade || r.gnBldCert], ["C_EFF", r.engrGrade || r.engrRat]].forEach(function (c) { o[c[0]] = String(c[1] || "").trim() ? "예" : "아니오"; });
     var J = (R.jijigu || []), zz = [], dd = [];
     J.forEach(function (j) { var nm = String(j.jijiguCdNm || j.etcJijigu || "").trim(), g = String(j.jijiguGbCdNm || ""), t = /지역/.test(g) ? zz : dd; if (nm && t.indexOf(nm) < 0) t.push(nm); });
+    var zs = zz.filter(function (z) { return !/^(도시|관리|농림|자연환경보전)지역$/.test(z); }); if (zs.length) zz = zs;   /* 상위 구분(도시지역 등)은 세부 용도지역이 있으면 뺌 */
     set("B_ZONE", zz.join(", ")); set("B_DIST", dd.join(", "));
     var F = (R.flr || []).filter(function (f) { return !x.pk || !f.mgmBldrgstPk || String(f.mgmBldrgstPk) === x.pk; });
-    set("B_FLOORUSE", F.map(function (f) { var u = String(f.mainPurpsCdNm || "").trim(), e = String(f.etcPurps || "").trim(); return String(f.flrNoNm || ((f.flrGbCdNm || "") + (f.flrNo || "") + "층")).trim() + " " + u + (e && e !== u ? "(" + e.replace(/,/g, "·") + ")" : "") + (Number(f.area) ? " " + Number(f.area) + "㎡" : ""); }).join(", "));
+    var fk = function (f) { var u = /지하/.test(String(f.flrGbCdNm || f.flrNoNm || "")) || String(f.flrGbCd) === "10", n = Number(f.flrNo) || 0; return u ? -n : n; };
+    F = F.slice().sort(function (a, b) { return fk(a) - fk(b); });   /* 지하 깊은 층 → 지상 낮은 층 순 */
+    set("B_FLOORUSE", F.map(function (f) { var u = String(f.mainPurpsCdNm || "").trim(), e = String(f.etcPurps || "").trim(); return String(f.flrNoNm || ((f.flrGbCdNm || "") + (f.flrNo || "") + "층")).trim() + " " + u + (e && e !== u ? "(" + e.replace(/\s*,\s*/g, "·") + ")" : "") + (Number(f.area) ? " " + Number(f.area) + "㎡" : ""); }).join(", "));
     return o;
   }
   function addYears(d, n) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return ""; return (Number(d.slice(0, 4)) + n) + d.slice(4); }
