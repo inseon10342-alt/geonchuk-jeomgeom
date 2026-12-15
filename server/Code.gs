@@ -229,6 +229,8 @@ function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg}
   }
   if (!j && /<resultCode>00<\/resultCode>/.test(txt)) return { items: [] };
   if (!j) { const m = txt.match(/<returnAuthMsg>([^<]+)<\/returnAuthMsg>|<resultMsg>([^<]+)<\/resultMsg>/); return { msg: m ? (m[1] || m[2]) : ('응답 오류 (HTTP ' + res.getResponseCode() + ')') }; }
+  const oe = (j.OpenAPI_ServiceResponse || {}).cmmMsgHeader;   // JSON으로 온 게이트웨이 오류 (등록되지 않은 키 등)
+  if (oe) return { msg: oe.returnAuthMsg || oe.errMsg || '오류' };
   const body = (j.response || {}).body || {}, head = (j.response || {}).header || {};
   if (head.resultCode && head.resultCode !== '00') return { msg: head.resultMsg || head.resultCode };
   let it = Array.isArray(body.items) ? body.items : (body.items || {}).item || body.item; if (!it) return { items: [] }; if (!Array.isArray(it)) it = [it];   // K-apt: items 배열·item 단일도 받음
