@@ -1074,7 +1074,10 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var F = (R.flr || []).filter(function (f) { return !x.pk || !f.mgmBldrgstPk || String(f.mgmBldrgstPk) === x.pk; });
     var fk = function (f) { var u = /지하/.test(String(f.flrGbCdNm || f.flrNoNm || "")) || String(f.flrGbCd) === "10", n = Number(f.flrNo) || 0; return u ? -n : n; };
     F = F.slice().sort(function (a, b) { return fk(a) - fk(b); });   /* 지하 깊은 층 → 지상 낮은 층 순 */
-    set("B_FLOORUSE", F.map(function (f) { var u = String(f.mainPurpsCdNm || "").trim(), e = String(f.etcPurps || "").trim(); return String(f.flrNoNm || ((f.flrGbCdNm || "") + (f.flrNo || "") + "층")).trim() + " " + u + (e && e !== u ? "(" + e.replace(/\s*,\s*/g, "·") + ")" : "") + (Number(f.area) ? " " + Number(f.area) + "㎡" : ""); }).join(", "));
+    var FU = [];   /* 대장 층별현황 '용도' 글(etcPurps) 기준 · 같은 층·같은 용도는 면적 합침 · 용도 글에 면적이 있으면 덧붙이지 않음 */
+    F.forEach(function (f) { var fl = String(f.flrNoNm || ((f.flrGbCdNm || "") + (f.flrNo || "") + "층")).trim(), u = String(f.etcPurps || "").trim() || String(f.mainPurpsCdNm || "").trim(), a = Number(f.area) || 0;
+      u = u.replace(/\s*,\s*/g, "·"); var g = FU.filter(function (x) { return x.fl === fl && x.u === u; })[0]; if (g) g.a += a; else FU.push({ fl: fl, u: u, a: a }); });
+    set("B_FLOORUSE", FU.map(function (x) { return x.fl + " " + x.u + (x.a && !/㎡|m²/.test(x.u) ? " " + Math.round(x.a * 100) / 100 + "㎡" : ""); }).join(", "));
     return o;
   }
   function addYears(d, n) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return ""; return (Number(d.slice(0, 4)) + n) + d.slice(4); }
