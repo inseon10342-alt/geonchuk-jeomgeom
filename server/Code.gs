@@ -217,6 +217,7 @@ function testBld() {
   Logger.log('지역지구 예: ' + JSON.stringify(r.jijigu.slice(0, 3)));
   Logger.log('층별 예: ' + JSON.stringify(r.flr.slice(0, 2)));
   Logger.log('정기점검 이력 ' + (r.hist ? r.hist.length + '건: ' + JSON.stringify(r.hist.slice(0, 5)) : '조회 실패') + (r.warn.length ? ' · 경고: ' + r.warn.join(', ') : ''));
+  Logger.log('건물명 ' + r.bname + ' · 도로명 ' + r.road + ' · 인허가 이력 ' + (r.pms ? r.pms.length + '건: ' + JSON.stringify(r.pms) : '조회 실패'));
 }
 function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg}
   let res;
@@ -258,7 +259,20 @@ function bldInfoCore_(pk) {
       // 정기점검 이력: 국토교통부_건축HUB_건축물유지점검정보 서비스 getMaintenanceHistory (활용가이드 1.0)
       const hs = bldFetch_('https://apis.data.go.kr/1613000/MtnChkHubService/getMaintenanceHistory?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&bun=' + q.bun + '&ji=' + q.ji + '&numOfRows=100&pageNo=1&_type=json');
       const hist = hs.msg ? null : (hs.items || []).map(function (h) { return { id: String(h.chkOprtnPk || ''), bpk: String(h.mgmBldrgstPk || ''), co: String(h.chkCoNm || '').trim(), start: String(h.chkStrtDay || '').trim(), submit: String(h.submitDe || '').trim(), bld: String(h.bldNm || '').trim(), dong: String(h.dongNm || '').trim() }; });
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : ''].filter(String) };
+      // 대장 기본개요: 건물명(표제부 명칭이 지번뿐일 때)·도로명주소
+      const bs = bldFetch_(url(base, 'getBrBasisOulnInfo', plat, 100)), pk0 = items[0] ? items[0].pk : '', cnt = {};
+      let road = '';
+      (bs.items || []).filter(function (r) { return !pk0 || String(r.mgmBldrgstPk) === pk0 || String(r.mgmUpBldrgstPk) === pk0; }).forEach(function (r) {
+        const n = String(r.bldNm || '').trim(); if (n) cnt[n] = (cnt[n] || 0) + 1; if (!road) road = String(r.newPlatPlc || '').trim(); });
+      const bname = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0] || '';
+      // 건축인허가: 기본개요(신축·증축·용도변경 등) + 대수선 → 변동 이력
+      const pmsUrl = function (op) { return 'https://apis.data.go.kr/1613000/ArchPmsHubService/' + op + '?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&platGbCd=' + plat + '&bun=' + q.bun + '&ji=' + q.ji + '&_type=json&numOfRows=100&pageNo=1'; };
+      const pa = bldFetch_(pmsUrl('getApBasisOulnInfo')), pi = bldFetch_(pmsUrl('getApImprprInfo'));
+      const day8 = function (r) { const ks = ['archPmsDay', 'pmsDay', 'imprprPmsDay', 'realStcnsDay', 'useAprDay', 'crtnDay']; for (let i = 0; i < ks.length; i++) { const v = String(r[ks[i]] || '').trim(); if (/^\d{8}$/.test(v)) return v; } return ''; };
+      const pms = (pa.msg && pi.msg) ? null : [].concat((pa.items || []).map(function (r) { return { day: day8(r), kind: String(r.archGbCdNm || '').trim(), use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; }),
+        (pi.items || []).map(function (r) { return { day: day8(r), kind: '대수선', use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; })).filter(function (r) { return r.day; });
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms,
+        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
