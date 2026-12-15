@@ -234,6 +234,31 @@ function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg}
   let it = (body.items || {}).item; if (!it) return { items: [] }; if (!Array.isArray(it)) it = [it];
   return { items: it };
 }
+// 브이월드 토지특성정보 (국가중점데이터 getLandCharacteristics) → 도로접면·지목·용도지역·지형
+// 스크립트 속성 VWORLD_KEY (키), VWORLD_DOMAIN (키 발급 때 적은 서비스 URL, 기본 GitHub Pages 주소)
+function landInfo_(q, plat) {
+  const key = String(P.getProperty('VWORLD_KEY') || '').trim();
+  if (!key) return { data: null, msg: '' };
+  const dom = String(P.getProperty('VWORLD_DOMAIN') || 'https://inseon10342-alt.github.io').trim();
+  const pnu = q.sigunguCd + q.bjdongCd + (plat === '1' ? '2' : '1') + q.bun + q.ji;
+  let txt = '';
+  try {
+    const res = UrlFetchApp.fetch('https://api.vworld.kr/ned/data/getLandCharacteristics?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(dom) + '&pnu=' + pnu + '&format=json&numOfRows=20&pageNo=1', { muteHttpExceptions: true });
+    txt = res.getContentText();
+  } catch (e) { return { data: null, msg: '연결 실패' }; }
+  let j = null; try { j = JSON.parse(txt); } catch (e) {}
+  if (!j) { const m = txt.match(/<(?:resultMsg|message|errorMessage)>([^<]+)</); return { data: null, msg: m ? m[1] : '응답 형식 오류' }; }
+  let rows = null;
+  (function find(o) { if (rows || !o || typeof o !== 'object') return; if (Array.isArray(o) && o.length && o[0] && typeof o[0] === 'object' && ('roadSideCodeNm' in o[0] || 'pnu' in o[0])) { rows = o; return; } Object.keys(o).forEach(function (k) { find(o[k]); }); })(j);
+  if (!rows) { const msg = JSON.stringify(j).match(/"(?:resultMsg|message|errorMsg|text)"\s*:\s*"([^"]+)"/); return { data: null, msg: msg ? msg[1] : '자료 없음' }; }
+  rows.sort(function (a, b) { return String(b.stdrYear || '') + String(b.stdrMt || '') < String(a.stdrYear || '') + String(a.stdrMt || '') ? -1 : 1; });
+  const r = rows[0], t = function (v) { return String(v == null ? '' : v).trim(); };
+  return { data: { pnu: pnu, year: t(r.stdrYear), road: t(r.roadSideCodeNm), jimok: t(r.lndcgrCodeNm), zone: t(r.prposArea1Nm), use: t(r.ladUseSittnNm), shape: t(r.tpgrphFrmCodeNm), height: t(r.tpgrphHgCodeNm) }, msg: '' };
+}
+function testLand() {   // 실행 → 로그 확인 (키 값은 찍지 않음)
+  const r = bldInfoCore_('1153011100102770009');
+  Logger.log(r.ok ? '토지특성: ' + JSON.stringify(r.land) + (r.warn.length ? ' · 경고: ' + r.warn.join(', ') : '') : JSON.stringify(r));
+}
 function bldInfoCore_(pk) {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim();
   if (!key) return { ok: false, msg: '서버에 공공데이터 인증키가 없습니다. Apps Script 스크립트 속성에 DATA_GO_KR_KEY 를 넣어 주세요.' };
@@ -272,8 +297,9 @@ function bldInfoCore_(pk) {
       const day8 = function (r) { const ks = ['archPmsDay', 'pmsDay', 'imprprPmsDay', 'realStcnsDay', 'useAprDay']; for (let i = 0; i < ks.length; i++) { const v = String(r[ks[i]] || '').trim(); if (/^\d{8}$/.test(v)) return v; } return ''; };   // crtnDay(자료 등록일)는 변동일이 아니므로 쓰지 않음
       const pms = (pa.msg && pi.msg) ? null : [].concat((pa.items || []).map(function (r) { return { day: day8(r), kind: String(r.archGbCdNm || '').trim(), use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; }),
         (pi.items || []).map(function (r) { return { day: day8(r), kind: '대수선', use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; })).filter(function (r) { return r.kind; });   // 허가일 없는 건도 '허가일 없음'으로 남김
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr,
-        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : ''].filter(String) };
+      const land = landInfo_(q, plat);   // 브이월드 토지특성(도로접면 등) · 키 없으면 null
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, 
+        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
