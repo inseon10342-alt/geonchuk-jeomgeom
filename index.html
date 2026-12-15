@@ -421,7 +421,7 @@ button.ot { padding: 0 14px 0 12px; } .ot svg { width: 16px; height: 16px; strok
 .dcols[data-t="d"] .o1, .dcols[data-t="d"] .o2, .dcols[data-t="d"] .o3, .dcols[data-t="d"] .o4, .dcols[data-t="d"] .o5 { display: none; }
 .dtabs { margin-top: 4px; }
 .dcols:not([data-t="p"]) .o8, .dcols[data-t="p"] .o1, .dcols[data-t="p"] .o2, .dcols[data-t="p"] .o3, .dcols[data-t="p"] .o4, .dcols[data-t="p"] .o5, .dcols[data-t="p"] .o6, .dcols[data-t="p"] .o7 { display: none; }
-.dcols .o8 { order: 8; } .ro { padding: 7px 9px; border: 1px dashed var(--line); border-radius: 6px; min-height: 36px; background: var(--surface2); }
+.dcols .o8 { order: 8; } .pfjs { max-height: 260px; overflow: auto; font-size: 11.5px; background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 8px; white-space: pre-wrap; word-break: break-all; } .ro { padding: 7px 9px; border: 1px dashed var(--line); border-radius: 6px; min-height: 36px; background: var(--surface2); }
 @media (min-width: 900px) { .ff.ff3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .bldrow { display: flex; gap: 8px; } .bldrow input { flex: 1; min-width: 0; } .bldrow .btn { flex: none; }
 .bldres { margin-top: 10px; padding: 12px; border: 1px solid var(--accent, #0A7A55); border-radius: 10px; background: var(--surface2); }
@@ -1020,18 +1020,32 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       r("<b>합계 (A+B+C+D)×E×F</b>", "<b>" + won(k.total) + "</b>", "건축사회 계산기 「합계」와 같아야 합니다") + "</tbody></table></div>";
   }
   /* ---- 사전정보 (통합도구 「건축물정보」 시트 ①~③) ---- */
-  var PRE_A = [["mainUse", "주용도"], ["etcUse", "기타용도", "wide"], ["zone", "용도지역"], ["district", "용도지구·구역"], ["strct", "주구조"], ["platArea", "대지면적 (㎡)", "", "num"], ["archArea", "건축면적 (㎡)", "", "num"],
-    ["bcRat", "건폐율 (%)", "", "num"], ["vlRat", "용적률 (%)", "", "num"], ["up", "지상층수", "", "num"], ["down", "지하층수", "", "num"], ["height", "높이 (m)", "", "num"], ["hh", "세대·호수"], ["elevRide", "승용 승강기 (대)", "", "num"],
-    ["elevEmg", "비상용 승강기 (대)", "", "num"], ["quakeAbl", "내진능력"], ["pmsDay", "건축허가일", "", "date"], ["stcnsDay", "착공일", "", "date"]];
-  var PRE_B = [["landscape", "조경면적 (기준, ㎡)", "대장 ※조경면적", "num"], ["roofLand", "옥상조경면적 (기준, ㎡)", "사용승인도서 · 0이면 옥상조경 해당없음", "num"], ["openSpace", "공개공지 면적 (기준, ㎡)", "대장 ※공개공지 · 0이면 해당없음", "num"],
-    ["road1w", "도로 1면(전면) 폭 (m)", "토지이용계획확인원·배치도", "num"], ["road1l", "도로 1면 접하는 길이 (m)", "", "num"], ["road2w", "도로 2면 폭 (m)", "없으면 비워 둠", "num"], ["road2l", "도로 2면 접하는 길이 (m)", "", "num"],
-    ["road3w", "도로 3면 폭 (m)", "", "num"], ["road3l", "도로 3면 접하는 길이 (m)", "", "num"], ["road4w", "도로 4면 폭 (m)", "", "num"], ["road4l", "도로 4면 접하는 길이 (m)", "", "num"],
-    ["heightMeas", "건축물 높이 (현장 실측, m)", "대장에 높이가 없을 때", "num"]];
-  var PRE_YN = [["quake", "내진설계 적용 여부"], ["certItg", "지능형건축물 인증"], ["certGreen", "녹색건축 인증"], ["certEnergy", "에너지효율등급 인증"], ["certZero", "제로에너지건축물 인증"], ["roofGarden", "옥상조경"], ["openYn", "공개공지"],
-    ["tank", "저수조(고가수조)"], ["pumpSup", "급수펌프"], ["pumpDrain", "배수펌프"], ["cool", "공용 냉방설비"], ["heat", "공용 난방설비"], ["vent", "기계환기설비"], ["lightning", "피뢰설비"], ["broadcast", "방송 공동수신설비"],
-    ["power", "수배전·발전설비"], ["roofPlaza", "옥상광장"], ["smoke", "배연창(배연설비)"], ["retWall", "옹벽·석축"], ["slope", "사면·절개지"], ["fence", "담장"], ["interior", "실내건축 적용 대상"], ["drawings", "사용승인도면 보유 (점검자)"]];
-  var PRE_BASE = [["", "사용승인일 (기본)"], ["pms", "건축허가일"], ["stcns", "착공일"], ["manual", "직접입력"]];
-  function pre(p) { return p.pre || {}; }
+  /* 키 이름 = 통합도구 v9 [건축물정보] 이름 정의 (현장점검앱 연동 안내 4장) */
+  var PRE_A = [["B_USE", "주용도"], ["B_USE2", "기타용도", "wide"], ["B_ZONE", "용도지역"], ["B_DIST", "용도지구·구역"], ["B_STRUCT", "주구조"], ["B_SITE", "대지면적 (㎡)", "", "num"], ["B_BA", "건축면적 (㎡)", "", "num"],
+    ["B_BCR", "건폐율 (%)", "", "num"], ["B_FAR", "용적률 (%)", "", "num"], ["B_FUP", "지상층수", "", "num"], ["B_FDN", "지하층수", "", "num"], ["B_HGT", "높이 (m)", "", "num"], ["B_HH", "세대수·호수", "", "num"], ["B_EV", "승용 승강기 (대)", "", "num"],
+    ["B_EV2", "비상용 승강기 (대)", "", "num"], ["B_SEISCAP", "내진능력"], ["B_D_PERMIT", "건축허가일", "", "date"], ["B_D_START", "착공일", "", "date"]];
+  var PRE_B = [["B_LANDAREA", "조경면적 (기준, ㎡)", "대장 ※조경면적", "num"], ["B_ROOFAREA", "옥상조경면적 (기준, ㎡)", "사용승인도서 · 0이면 옥상조경 해당없음", "num"], ["B_OPENAREA", "공개공지 면적 (기준, ㎡)", "대장 ※공개공지 · 0이면 해당없음", "num"],
+    ["B_ROADW", "도로 1면(전면) 폭 (m)", "토지이용계획확인원·배치도", "num"], ["B_ROADL", "도로 1면 접하는 길이 (m)", "", "num"], ["B_ROADW2", "도로 2면 폭 (m)", "없으면 비워 둠", "num"], ["B_ROADL2", "도로 2면 접하는 길이 (m)", "", "num"],
+    ["B_ROADW3", "도로 3면 폭 (m)", "", "num"], ["B_ROADL3", "도로 3면 접하는 길이 (m)", "", "num"], ["B_ROADW4", "도로 4면 폭 (m)", "", "num"], ["B_ROADL4", "도로 4면 접하는 길이 (m)", "", "num"],
+    ["B_HGT_FIELD", "건축물 높이 (현장 실측, m)", "대장에 높이가 없을 때", "num"]];
+  var PRE_YN = [["C_INT", "지능형건축물 인증"], ["C_GREEN", "녹색건축 인증"], ["C_EFF", "에너지효율등급 인증"], ["C_ZEB", "제로에너지건축물 인증"], ["F_ROOFG", "옥상조경"], ["F_OPEN", "공개공지"],
+    ["F_TANK", "저수조(고가수조)"], ["F_PUMPW", "급수펌프"], ["F_PUMPD", "배수펌프"], ["F_COOL", "공용 냉방설비"], ["F_HEAT", "공용 난방설비"], ["F_VENT", "기계환기설비"], ["F_LIGHT", "피뢰설비"], ["F_TV", "방송 공동수신설비"],
+    ["F_POWER", "수배전·발전설비"], ["F_ROOFP", "옥상광장"], ["F_SMOKE", "배연창(배연설비)"], ["F_RWALL", "옹벽·석축"], ["F_SLOPE", "사면·절개지"], ["F_FENCE", "담장"], ["F_INTER", "실내건축 적용 대상"], ["F_DRAW", "사용승인도면 보유 (점검자)"]];
+  var PRE_BASE = ["사용승인일", "건축허가일", "착공일", "직접입력"];
+  /* 12/14에 잠깐 쓴 예전 키 → 새 키 (읽을 때만 바꿔 보여 줌, 저장은 새 키로) */
+  var PRE_OLD = { mainUse: "B_USE", etcUse: "B_USE2", zone: "B_ZONE", district: "B_DIST", strct: "B_STRUCT", platArea: "B_SITE", archArea: "B_BA", bcRat: "B_BCR", vlRat: "B_FAR", up: "B_FUP", down: "B_FDN", height: "B_HGT", hh: "B_HH",
+    elevRide: "B_EV", elevEmg: "B_EV2", quake: "B_SEIS", quakeAbl: "B_SEISCAP", pmsDay: "B_D_PERMIT", stcnsDay: "B_D_START", flrUse: "B_FLOORUSE", chgHist: "B_CHANGES", landscape: "B_LANDAREA", roofLand: "B_ROOFAREA", openSpace: "B_OPENAREA",
+    road1w: "B_ROADW", road1l: "B_ROADL", road2w: "B_ROADW2", road2l: "B_ROADL2", road3w: "B_ROADW3", road3l: "B_ROADL3", road4w: "B_ROADW4", road4l: "B_ROADL4", heightMeas: "B_HGT_FIELD", otherLaw: "B_EXLAW", otherLawPeriod: "B_EXPERIOD",
+    baseSel: "BASE_SEL", baseDate: "BASE_MANUAL", certItg: "C_INT", certGreen: "C_GREEN", certEnergy: "C_EFF", certZero: "C_ZEB", roofGarden: "F_ROOFG", openYn: "F_OPEN", tank: "F_TANK", pumpSup: "F_PUMPW", pumpDrain: "F_PUMPD", cool: "F_COOL", heat: "F_HEAT",
+    vent: "F_VENT", lightning: "F_LIGHT", broadcast: "F_TV", power: "F_POWER", roofPlaza: "F_ROOFP", smoke: "F_SMOKE", retWall: "F_RWALL", slope: "F_SLOPE", fence: "F_FENCE", interior: "F_INTER", drawings: "F_DRAW" };
+  var BASE_OLD = { "": "사용승인일", pms: "건축허가일", stcns: "착공일", manual: "직접입력" };
+  function pre(p) {
+    var q = p.pre || {}, o = {}; Object.keys(q).forEach(function (k) { if (!PRE_OLD[k]) o[k] = q[k]; });
+    Object.keys(PRE_OLD).forEach(function (k) { var n = PRE_OLD[k]; if (o[n] === undefined && q[k] !== undefined && q[k] !== "") o[n] = n === "BASE_SEL" ? BASE_OLD[q[k]] || q[k] : n === "B_HH" ? hhNum(q[k]) : n === "B_FLOORUSE" ? String(q[k]).split(/\n/).join(", ") : q[k]; });
+    if (o.B_D_CHANGE === undefined && o.B_CHANGES) o.B_D_CHANGE = chgDateOf(o.B_CHANGES);
+    return o;
+  }
+  function hhNum(v) { var m = String(v == null ? "" : v).match(/\d+/g); return m ? String(Math.max.apply(null, m.map(Number))) : ""; }
   function ymd(v) { v = String(v == null ? "" : v).trim(); return /^\d{8}$/.test(v) ? v.slice(0, 4) + "-" + v.slice(4, 6) + "-" + v.slice(6, 8) : ""; }
   function nz(v) { var n = Number(v); return v === "" || v == null || isNaN(n) ? "" : String(n); }
   function chgDateOf(txt) {   /* 대장 변동사항에서 최근 증축·용도변경·대수선 날짜 */
@@ -1043,21 +1057,21 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     });
     return best;
   }
-  function baseDateOf(p) { var q = pre(p), k = q.baseSel || ""; return k === "pms" ? q.pmsDay || "" : k === "stcns" ? q.stcnsDay || "" : k === "manual" ? q.baseDate || "" : p.approvedAt || ""; }
-  function prePatch(R, x) {   /* 대장 원자료 → 사전정보 (대장에서 오는 칸만) */
+  function baseDateOf(p) { var q = pre(p), k = q.BASE_SEL || "사용승인일"; return k === "건축허가일" ? q.B_D_PERMIT || "" : k === "착공일" ? q.B_D_START || "" : k === "직접입력" ? q.BASE_MANUAL || "" : p.approvedAt || ""; }
+  function prePatch(R, x) {   /* 대장 원자료 → 사전입력 (대장에서 오는 칸만, 통합도구 키) */
     var r = x.raw || {}, o = {}, set = function (k, v) { if (v !== "" && v != null) o[k] = String(v); };
-    set("mainUse", x.use); set("etcUse", x.etc); set("strct", [x.strct, String(r.etcStrct || "").trim()].filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(", "));
-    set("platArea", nz(r.platArea)); set("archArea", nz(r.archArea)); set("bcRat", nz(r.bcRat)); set("vlRat", nz(r.vlRat)); set("up", nz(x.up)); set("down", nz(x.down)); set("height", nz(x.height || ""));
-    var hh = [[r.hoCnt, "호"], [r.fmlyCnt, "가구"], [r.hhldCnt, "세대"]].filter(function (a) { return Number(a[0]) > 0; }).map(function (a) { return Number(a[0]) + a[1]; }).join("/"); set("hh", hh || "0");
-    set("elevRide", nz(x.elev)); set("elevEmg", nz(r.emgenUseElvtCnt)); set("pmsDay", ymd(r.pmsDay)); set("stcnsDay", ymd(r.stcnsDay));
-    var qy = String(r.rserthqkDsgnApplyYn == null ? "" : r.rserthqkDsgnApplyYn).trim(); if (qy) o.quake = /^(1|Y|예|적용)$/i.test(qy) ? "예" : /^(0|N|아니오|미적용)$/i.test(qy) ? "아니오" : "모름";
-    set("quakeAbl", String(r.rserthqkAblty || "").trim());
-    [["certItg", r.itgBldGrade || r.itgBldCert], ["certGreen", r.gnBldGrade || r.gnBldCert], ["certEnergy", r.engrGrade || r.engrRat]].forEach(function (c) { o[c[0]] = String(c[1] || "").trim() ? "예" : "아니오"; });
+    set("B_USE", x.use); set("B_USE2", x.etc); set("B_STRUCT", [x.strct, String(r.etcStrct || "").trim()].filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(", "));
+    set("B_SITE", nz(r.platArea)); set("B_BA", nz(r.archArea)); set("B_BCR", nz(r.bcRat)); set("B_FAR", nz(r.vlRat)); set("B_FUP", nz(x.up)); set("B_FDN", nz(x.down)); set("B_HGT", nz(x.height || ""));
+    set("B_HH", String(Math.max(Number(r.hoCnt) || 0, Number(r.fmlyCnt) || 0, Number(r.hhldCnt) || 0)));
+    set("B_EV", nz(x.elev)); set("B_EV2", nz(r.emgenUseElvtCnt)); set("B_D_PERMIT", ymd(r.pmsDay)); set("B_D_START", ymd(r.stcnsDay));
+    var qy = String(r.rserthqkDsgnApplyYn == null ? "" : r.rserthqkDsgnApplyYn).trim(); if (qy) o.B_SEIS = /^(1|Y|예|적용)$/i.test(qy) ? "예" : /^(0|N|아니오|미적용)$/i.test(qy) ? "아니오" : "모름";
+    set("B_SEISCAP", String(r.rserthqkAblty || "").trim());
+    [["C_INT", r.itgBldGrade || r.itgBldCert], ["C_GREEN", r.gnBldGrade || r.gnBldCert], ["C_EFF", r.engrGrade || r.engrRat]].forEach(function (c) { o[c[0]] = String(c[1] || "").trim() ? "예" : "아니오"; });
     var J = (R.jijigu || []), zz = [], dd = [];
-    J.forEach(function (j) { var nm = String(j.jijiguCdNm || j.etcJijigu || "").trim(), g = String(j.jijiguGbCdNm || ""); if (!nm) return; (/지역/.test(g) ? zz : dd).indexOf(nm) < 0 && (/지역/.test(g) ? zz : dd).push(nm); });
-    set("zone", zz.join(", ")); set("district", dd.join(", "));
+    J.forEach(function (j) { var nm = String(j.jijiguCdNm || j.etcJijigu || "").trim(), g = String(j.jijiguGbCdNm || ""), t = /지역/.test(g) ? zz : dd; if (nm && t.indexOf(nm) < 0) t.push(nm); });
+    set("B_ZONE", zz.join(", ")); set("B_DIST", dd.join(", "));
     var F = (R.flr || []).filter(function (f) { return !x.pk || !f.mgmBldrgstPk || String(f.mgmBldrgstPk) === x.pk; });
-    set("flrUse", F.map(function (f) { var u = String(f.mainPurpsCdNm || "").trim(), e = String(f.etcPurps || "").trim(); return String(f.flrNoNm || ((f.flrGbCdNm || "") + (f.flrNo || "") + "층")).trim() + " " + u + (e && e !== u ? "(" + e + ")" : "") + (Number(f.area) ? " " + Number(f.area).toLocaleString("ko-KR") + "㎡" : ""); }).join("\n"));
+    set("B_FLOORUSE", F.map(function (f) { var u = String(f.mainPurpsCdNm || "").trim(), e = String(f.etcPurps || "").trim(); return String(f.flrNoNm || ((f.flrGbCdNm || "") + (f.flrNo || "") + "층")).trim() + " " + u + (e && e !== u ? "(" + e.replace(/,/g, "·") + ")" : "") + (Number(f.area) ? " " + Number(f.area) + "㎡" : ""); }).join(", "));
     return o;
   }
   function addYears(d, n) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return ""; return (Number(d.slice(0, 4)) + n) + d.slice(4); }
@@ -1065,6 +1079,26 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var L = (p.chkHist || []).map(function (h) { return Object.assign({}, h, { s: ymd(h.start), d: ymd(h.submit) }); }).filter(function (h) { return h.s; }).sort(function (a, b) { return a.s < b.s ? 1 : -1; });
     var y20 = addYears(p.approvedAt, 20), after = y20 ? L.filter(function (h) { return h.s >= y20; }) : [];
     return { list: L, last: L[0] || null, next: L[0] ? addYears(L[0].s, 3) : "", y20: y20, after20: after.length ? after[after.length - 1] : null, loaded: Array.isArray(p.chkHist) };
+  }
+  /* ---- 현장점검앱 prefill JSON (연동 안내 5장) ---- */
+  function prefillName(p) { var b = String(p.bld || "").trim(); if (b) return b; return String(p.name || "").replace(/\s*건축물\s*관리\s*점검\s*용역\s*$/, "").replace(/\(.*\)$/, "").trim() || String(p.site || "").trim(); }
+  function prefillJSON(p) {
+    var q = pre(p), inp = {}, NUM = {};
+    PRE_A.concat(PRE_B).forEach(function (a) { if (a[3] === "num") NUM[a[0]] = 1; }); NUM.B_GFA = 1;
+    var put = function (k, v) { if (v == null) return; v = String(v).trim(); if (v === "") return; if (NUM[k]) { var n = Number(v.replace(/,/g, "")); if (isNaN(n)) return; inp[k] = n; } else inp[k] = v; };
+    put("B_UNIQ", String(p.bldPk || "").replace(/\D/g, "")); put("B_NAME", prefillName(p)); put("B_ADDR", p.site); put("B_GFA", p.area); put("B_D_APPROVE", p.approvedAt);
+    ["B_USE", "B_USE2", "B_ZONE", "B_DIST", "B_STRUCT", "B_SITE", "B_BA", "B_BCR", "B_FAR", "B_FUP", "B_FDN", "B_HGT", "B_HH", "B_EV", "B_EV2", "B_SEIS", "B_SEISCAP", "B_D_PERMIT", "B_D_START", "B_D_CHANGE", "B_FLOORUSE", "B_CHANGES",
+      "B_LANDAREA", "B_ROOFAREA", "B_OPENAREA", "B_ROADW", "B_ROADL", "B_ROADW2", "B_ROADL2", "B_ROADW3", "B_ROADL3", "B_ROADW4", "B_ROADL4", "B_EXLAW", "B_EXPERIOD", "B_HGT_FIELD"].forEach(function (k) { put(k, q[k]); });
+    put("BASE_SEL", q.BASE_SEL || "사용승인일"); if ((q.BASE_SEL || "") === "직접입력") put("BASE_MANUAL", q.BASE_MANUAL);
+    PRE_YN.forEach(function (a) { put(a[0], q[a[0]]); });
+    return { action: "prefill", token: "<로그인 토큰>", contractId: p.id, mode: p.bid ? "update" : "new", bid: p.bid || "", inspect: { round: String(p.round || ""), inspectDate: p.inspectDate || "", manager: p.manager || "" }, input: inp, prev: null };
+  }
+  function linkHTML(p) {
+    var I = function (f, v, o) { return inp("p", p.id, f, v, o); }, js = JSON.stringify(prefillJSON(p), null, 2), n = Object.keys(prefillJSON(p).input).length;
+    return '<section class="card o8"><h2>점검 정보 · 현장점검앱 연동</h2><div class="ff">' + fld("회차", I("round", p.round, { ph: "예: 2" })) + fld("점검예정일", I("inspectDate", p.inspectDate, { t: "date" })) +
+      fld("점검 담당자", I("manager", p.manager, { ph: "현장 점검 책임자" })) + fldd("현장앱 건물 (bid)", '<div class="ro">' + (p.bid ? esc(p.bid) : '<span class="ph">연결 전</span>') + "</div>") + "</div>" +
+      '<div class="bar" style="margin:10px 0 0"><button type="button" class="btn pri" data-act="pf-copy">현장앱용 JSON 복사</button><button type="button" class="btn" disabled title="현장점검앱에 prefill이 준비되면 열립니다">현장앱으로 보내기 (준비 중)</button><span class="note">사전입력 ' + n + "칸 · 계약 id " + esc(p.id) + "</span></div>" +
+      '<details style="margin-top:8px"><summary class="note">JSON 미리보기</summary><pre class="pfjs">' + esc(js) + "</pre></details></section>";
   }
   function chkHTML(p) {
     var C = chkInfo(p), y = yearsOf(p), msg;
@@ -1084,22 +1118,23 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function preHTML(p) {
     var q = pre(p), I = function (f, v, o) { return inp("p", p.id, f, v, o); }, ro = function (lb, v, cls) { return fldd(lb, '<div class="ro">' + (v ? esc(v) : '<span class="ph">개요 탭에서 입력</span>') + "</div>", cls); };
     var yn = function (k) { return selc("p", p.id, "pre." + k, q[k] || "", [["", "-"], "예", "아니오", "모름"]); };
-    var auto = chgDateOf(q.chgHist), bd = baseDateOf(p);
-    var h = '<section class="card o8"><div class="bar" style="margin:0"><h2>① 건축물대장 (표제부)</h2><span class="sp"></span><button type="button" class="btn pri" data-act="bld-load"' + (S.bldBusy ? " disabled" : "") + ">" + (S.bldBusy ? "불러오는 중…" : "대장 불러오기") + "</button></div>" +
+    var bd = baseDateOf(p);
+    var top = linkHTML(p);
+    var h = top + '<section class="card o8"><div class="bar" style="margin:0"><h2>① 건축물대장 (표제부)</h2><span class="sp"></span><button type="button" class="btn pri" data-act="bld-load"' + (S.bldBusy ? " disabled" : "") + ">" + (S.bldBusy ? "불러오는 중…" : "대장 불러오기") + "</button></div>" +
       '<p class="note">고유번호 ' + (p.bldPk ? esc(p.bldPk) : "없음 (개요 탭에서 입력)") + " · 불러오면 대장에서 오는 칸을 대장 값으로 채웁니다. 조경·도로·설비처럼 직접 넣는 칸은 그대로 둡니다.</p>" + (S.dtab === "p" ? bldResHTML(p) : "") +
       '<div class="ff" style="margin-top:10px">' + ro("건축물 명칭", p.bld) + ro("대지위치", p.site, "wide") + ro("연면적 (㎡)", p.area) + ro("사용승인일", p.approvedAt) +
-      PRE_A.map(function (a) { return fld(a[1], I("pre." + a[0], q[a[0]], { t: a[3] || "text" }), a[2] || ""); }).join("") +
-      fldd("층별 용도 (대장 건축물현황)", txa("p", p.id, "pre.flrUse", q.flrUse, "대장 불러오기 시 자동 입력 · 직접 입력 가능"), "wide") +
-      fldd("변동사항 (대장 「변동내용 및 원인」 붙여넣기)", txa("p", p.id, "pre.chgHist", q.chgHist, "대장 변동사항을 그대로 붙여넣으면 증축·용도변경·대수선 날짜를 찾습니다"), "wide") +
-      fldd("증축·용도변경 기준일 (자동)", '<div class="ro" id="pre-chgauto">' + (auto ? esc(auto) : '<span class="ph">변동사항에서 찾지 못함</span>') + "</div>") + "</div></section>";
+      PRE_A.map(function (a) { return fld(a[1], I("pre." + a[0], q[a[0]], { t: a[3] || "text" }), a[2] || ""); }).join("") + fld("내진설계 적용 여부", yn("B_SEIS")) +
+      fldd("층별 용도 (대장 건축물현황)", txa("p", p.id, "pre.B_FLOORUSE", q.B_FLOORUSE, "대장 불러오기 시 자동 입력 · 쉼표로 구분"), "wide") +
+      fldd("변동사항 (대장 「변동내용 및 원인」 붙여넣기)", txa("p", p.id, "pre.B_CHANGES", q.B_CHANGES, "대장 변동사항을 그대로 붙여넣으면 증축·용도변경·대수선 날짜를 찾습니다"), "wide") +
+      fld("증축·용도변경 기준일 <small class=\"note\">변동사항에서 자동 · 고칠 수 있음</small>", I("pre.B_D_CHANGE", q.B_D_CHANGE, { t: "date" })) + "</div></section>";
     h += chkHTML(p);
     h += '<section class="card o8"><h2>①-2 현장 비교용 기준값 <small>대장 ※항목 · 사용승인도서 · 현장</small></h2><div class="ff">' +
       PRE_B.map(function (a) { return fld(a[1] + (a[2] ? ' <small class="note">' + a[2] + "</small>" : ""), I("pre." + a[0], q[a[0]], { t: a[3] })); }).join("") +
       fld("구조안전 (계약서와 같은 칸)", selc("p", p.id, "ctStruct", p.ctStruct || "√", [["√", "√ 점검"], ["생략", "생략 (해당 연도 타법 안전점검·진단 실시)"]]).replace('id="', 'id="pre-'), "wide") +
-      fld("타법 안전점검 근거 (생략 시)", I("pre.otherLaw", q.otherLaw, { ph: "예: 시설물안전법 / 공동주택관리법 / 도시정비법" })) + fld("타법 안전점검 기간", I("pre.otherLawPeriod", q.otherLawPeriod, { ph: "예: 2026.04.16~2026.04.23" })) +
-      (p.ctStruct === "생략" && !String(q.otherLaw || "").trim() ? '<p class="note wide" style="color:#B54708">※ 구조안전을 생략했는데 타법 안전점검 근거가 비어 있습니다. 해당 연도 결과보고서를 확인하세요.</p>' : "") + "</div></section>";
-    h += '<section class="card o8"><h2>② 적용 기준일 <small>사전검토 판정에 쓰는 날짜</small></h2><div class="ff">' + fld("기준일 선택", selc("p", p.id, "pre.baseSel", q.baseSel || "", PRE_BASE)) +
-      (q.baseSel === "manual" ? fld("직접입력 기준일", I("pre.baseDate", q.baseDate, { t: "date" })) : "") + fldd("적용 기준일", '<div class="ro">' + (bd ? esc(bd) : '<span class="ph">날짜 없음</span>') + "</div>") + "</div></section>";
+      fld("타법 안전점검 근거 (생략 시)", I("pre.B_EXLAW", q.B_EXLAW, { ph: "예: 시설물안전법 / 공동주택관리법 / 도시정비법" })) + fld("타법 안전점검 기간", I("pre.B_EXPERIOD", q.B_EXPERIOD, { ph: "예: 2026.04.16~2026.04.23" })) +
+      (p.ctStruct === "생략" && !String(q.B_EXLAW || "").trim() ? '<p class="note wide" style="color:#B54708">※ 구조안전을 생략했는데 타법 안전점검 근거가 비어 있습니다. 해당 연도 결과보고서를 확인하세요.</p>' : "") + "</div></section>";
+    h += '<section class="card o8"><h2>② 적용 기준일 <small>사전검토 판정에 쓰는 날짜</small></h2><div class="ff">' + fld("기준일 선택", selc("p", p.id, "pre.BASE_SEL", q.BASE_SEL || "사용승인일", PRE_BASE)) +
+      (q.BASE_SEL === "직접입력" ? fld("직접입력 기준일", I("pre.BASE_MANUAL", q.BASE_MANUAL, { t: "date" })) : "") + fldd("적용 기준일", '<div class="ro">' + (bd ? esc(bd) : '<span class="ph">날짜 없음</span>') + "</div>") + "</div></section>";
     h += '<section class="card o8"><h2>③ 인증 · 설비 현황 <small>예 / 아니오 / 모름</small></h2><div class="ff ff3">' + PRE_YN.map(function (a) { return fld(a[1], yn(a[0])); }).join("") + "</div>" +
       '<p class="note" style="margin-top:8px">공개공지·옥상조경은 위 면적을 넣으면 따라 바뀝니다(0 → 아니오, 0 초과 → 예). 인증·내진은 대장 불러오기 때 채워집니다.</p></section>';
     return h;
@@ -1493,6 +1528,12 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       catch (er) { S.bldRes = { id: S.sel, err: er.message || "불러오지 못했습니다." }; }
       S.bldBusy = false; return render();
     }
+    if (a === "pf-copy") {
+      flushAll(); var pj = JSON.stringify(prefillJSON(get("p", S.sel)), null, 2);
+      try { await navigator.clipboard.writeText(pj); toast("현장앱용 JSON을 복사했습니다."); }
+      catch (er) { var ta = document.createElement("textarea"); ta.value = pj; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); var okc = false; try { okc = document.execCommand("copy"); } catch (e2) {} ta.remove(); toast(okc ? "현장앱용 JSON을 복사했습니다." : "복사가 막혀 있습니다. 아래 미리보기에서 직접 복사하세요."); }
+      return;
+    }
     if (a === "bld-sel") { if (S.bldRes) S.bldRes.sel = +b.dataset.i; return render(); }
     if (a === "bld-close") { S.bldRes = null; return render(); }
     if (a === "bld-apply") { var ap = get("p", S.sel); if (!S.bldRes || !S.bldRes.items) return; var pt2 = bldPatch(S.bldRes.items[S.bldRes.sel || 0], ap), y2 = yearsOf(Object.assign({}, ap, pt2)), msg = "대장 값을 입력했습니다. 용역비가 다시 계산됩니다.";
@@ -1542,8 +1583,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (t.dataset && t.dataset.s === "q") { S.q = t.value; S.page = 1; return render(); }
     if (!t.dataset || !t.dataset.c || t.dataset.t === "date" || t.dataset.t === "sel" || t.type === "checkbox") return;
     edit(t.dataset.c, t.dataset.id, setPath({}, t.dataset.f, fieldVal(t)), 600);
-    if (t.dataset.c === "p" && (t.dataset.f === "pre.openSpace" || t.dataset.f === "pre.roofLand")) { var av = num(fieldVal(t)); edit("p", t.dataset.id, setPath({}, t.dataset.f === "pre.openSpace" ? "pre.openYn" : "pre.roofGarden", av == null ? "" : av > 0 ? "예" : "아니오"), 600); PEND = true; settle(); }
-    if (t.dataset.c === "p" && t.dataset.f === "pre.chgHist") { var ca = document.getElementById("pre-chgauto"), cd = chgDateOf(t.value); if (ca) ca.innerHTML = cd ? esc(cd) : '<span class="ph">변동사항에서 찾지 못함</span>'; }
+    if (t.dataset.c === "p" && (t.dataset.f === "pre.B_OPENAREA" || t.dataset.f === "pre.B_ROOFAREA")) { var av = num(fieldVal(t)); edit("p", t.dataset.id, setPath({}, t.dataset.f === "pre.B_OPENAREA" ? "pre.F_OPEN" : "pre.F_ROOFG", av == null ? "" : av > 0 ? "예" : "아니오"), 600); PEND = true; settle(); }
+    if (t.dataset.c === "p" && t.dataset.f === "pre.B_CHANGES") { var cd = chgDateOf(t.value); edit("p", t.dataset.id, { pre: { B_D_CHANGE: cd } }, 600); var ce = document.getElementById(idf("p", t.dataset.id, "pre.B_D_CHANGE")); if (ce) ce.value = cd; }
     if (t.dataset.c === "p" && t.dataset.f === "name") { var dt = document.getElementById("dtitle"); if (dt) dt.textContent = t.value || "용역명"; }
     if (t.dataset.c === "p" && (t.dataset.f === "area" || t.dataset.f === "feeIncl")) { PEND = true; settle(); }
   });
