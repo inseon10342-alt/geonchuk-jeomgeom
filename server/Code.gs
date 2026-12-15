@@ -360,9 +360,9 @@ function testApt() {
     return t.replace(/\s+/g, ' ').slice(0, 700);
   };
   const tries = [
-    ['단지목록 법정동 V3', 'https://apis.data.go.kr/1613000/AptListService3/getLegaldongAptList3?serviceKey=' + k + '&bjdCode=1153011100&numOfRows=5&pageNo=1'],
-    ['단지목록 시군구 V3', 'https://apis.data.go.kr/1613000/AptListService3/getSigunguAptList3?serviceKey=' + k + '&sigunguCode=11530&numOfRows=5&pageNo=1'],
-    ['단지목록 전체 V3', 'https://apis.data.go.kr/1613000/AptListService3/getTotalAptList3?serviceKey=' + k + '&numOfRows=3&pageNo=1']];
+    ['단지목록 법정동 V4', 'https://apis.data.go.kr/1613000/AptListService4/getLegaldongAptList4?serviceKey=' + k + '&bjdCode=1153011100&numOfRows=5&pageNo=1'],
+    ['단지목록 시군구 V4', 'https://apis.data.go.kr/1613000/AptListService4/getSigunguAptList4?serviceKey=' + k + '&sigunguCode=11530&numOfRows=5&pageNo=1'],
+    ['단지목록 전체 V4', 'https://apis.data.go.kr/1613000/AptListService4/getTotalAptList4?serviceKey=' + k + '&numOfRows=3&pageNo=1']];
   let code = '';
   tries.forEach(function (t) { const x = raw(t[1]); Logger.log(t[0] + ' → ' + x); if (!code) { const m = x.match(/"kaptCode"\s*:\s*"([^"]+)"|<kaptCode>([^<]+)</); if (m) code = m[1] || m[2]; } });
   if (!code) { Logger.log('단지코드를 못 찾음'); return; }
