@@ -1064,7 +1064,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     set("B_SITE", nz(r.platArea)); set("B_BA", nz(r.archArea)); set("B_BCR", nz(r.bcRat)); set("B_FAR", nz(r.vlRat)); set("B_FUP", nz(x.up)); set("B_FDN", nz(x.down)); set("B_HGT", nz(x.height || ""));
     set("B_HH", String(Math.max(Number(r.hoCnt) || 0, Number(r.fmlyCnt) || 0, Number(r.hhldCnt) || 0)));
     set("B_EV", nz(x.elev)); set("B_EV2", nz(r.emgenUseElvtCnt)); set("B_D_PERMIT", ymd(r.pmsDay)); set("B_D_START", ymd(r.stcnsDay));
-    var qy = String(r.rserthqkDsgnApplyYn == null ? "" : r.rserthqkDsgnApplyYn).trim(); if (qy) o.B_SEIS = /^(1|Y|예|적용)$/i.test(qy) ? "예" : /^(0|N|아니오|미적용)$/i.test(qy) ? "아니오" : "모름";
+    var qy = String(r.rserthqkDsgnApplyYn == null ? "" : r.rserthqkDsgnApplyYn).trim(); if (qy) o.B_SEIS = /^(1|Y|예|적용)$/i.test(qy) ? "예" : /^(0|N|아니오|미적용)$/i.test(qy) ? "아니오" : undefined; if (!o.B_SEIS) delete o.B_SEIS;
     set("B_SEISCAP", String(r.rserthqkAblty || "").trim());
     [["C_INT", r.itgBldGrade || r.itgBldCert], ["C_GREEN", r.gnBldGrade || r.gnBldCert], ["C_EFF", r.engrGrade || r.engrRat]].forEach(function (c) { o[c[0]] = String(c[1] || "").trim() ? "예" : "아니오"; });
     var J = (R.jijigu || []), zz = [], dd = [];
@@ -1091,7 +1091,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function prefillJSON(p) {
     var q = pre(p), inp = {}, NUM = {};
     PRE_A.concat(PRE_B).forEach(function (a) { if (a[3] === "num") NUM[a[0]] = 1; }); NUM.B_GFA = 1;
-    var put = function (k, v) { if (v == null) return; v = String(v).trim(); if (v === "") return; if (NUM[k]) { var n = Number(v.replace(/,/g, "")); if (isNaN(n)) return; inp[k] = n; } else inp[k] = v; };
+    var put = function (k, v) { if (v == null) return; v = String(v).trim(); if (v === "" || v === "모름") return; if (NUM[k]) { var n = Number(v.replace(/,/g, "")); if (isNaN(n)) return; inp[k] = n; } else inp[k] = v; };
     put("B_UNIQ", String(p.bldPk || "").replace(/\D/g, "")); put("B_NAME", prefillName(p)); put("B_ADDR", p.site); put("B_GFA", p.area); put("B_D_APPROVE", p.approvedAt);
     ["B_USE", "B_USE2", "B_ZONE", "B_DIST", "B_STRUCT", "B_SITE", "B_BA", "B_BCR", "B_FAR", "B_FUP", "B_FDN", "B_HGT", "B_HH", "B_EV", "B_EV2", "B_SEIS", "B_SEISCAP", "B_D_PERMIT", "B_D_START", "B_D_CHANGE", "B_FLOORUSE", "B_CHANGES",
       "B_LANDAREA", "B_ROOFAREA", "B_OPENAREA", "B_ROADW", "B_ROADL", "B_ROADW2", "B_ROADL2", "B_ROADW3", "B_ROADL3", "B_ROADW4", "B_ROADL4", "B_EXLAW", "B_EXPERIOD", "B_HGT_FIELD"].forEach(function (k) { put(k, q[k]); });
@@ -1123,7 +1123,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function txa(c, id, f, v, ph) { return '<textarea id="' + idf(c, id, f) + '" data-c="' + c + '" data-id="' + esc(id) + '" data-f="' + f + '" data-t="text"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + ">" + esc(v == null ? "" : v) + "</textarea>"; }
   function preHTML(p) {
     var q = pre(p), I = function (f, v, o) { return inp("p", p.id, f, v, o); }, ro = function (lb, v, cls) { return fldd(lb, '<div class="ro">' + (v ? esc(v) : '<span class="ph">개요 탭에서 입력</span>') + "</div>", cls); };
-    var yn = function (k) { return selc("p", p.id, "pre." + k, q[k] || "", [["", "-"], "예", "아니오", "모름"]); };
+    var yn = function (k) { return selc("p", p.id, "pre." + k, q[k] === "모름" ? "" : (q[k] || ""), [["", "모름"], "예", "아니오"]); };
     var bd = baseDateOf(p);
     var top = linkHTML(p);
     var h = top + '<section class="card o8"><div class="bar" style="margin:0"><h2>① 건축물대장 (표제부)</h2><span class="sp"></span><button type="button" class="btn pri" data-act="bld-load"' + (S.bldBusy ? " disabled" : "") + ">" + (S.bldBusy ? "불러오는 중…" : "대장 불러오기") + "</button></div>" +
@@ -1141,7 +1141,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       (p.ctStruct === "생략" && !String(q.B_EXLAW || "").trim() ? '<p class="note wide" style="color:#B54708">※ 구조안전을 생략했는데 타법 안전점검 근거가 비어 있습니다. 해당 연도 결과보고서를 확인하세요.</p>' : "") + "</div></section>";
     h += '<section class="card o8"><h2>② 적용 기준일 <small>사전검토 판정에 쓰는 날짜</small></h2><div class="ff">' + fld("기준일 선택", selc("p", p.id, "pre.BASE_SEL", q.BASE_SEL || "사용승인일", PRE_BASE)) +
       (q.BASE_SEL === "직접입력" ? fld("직접입력 기준일", I("pre.BASE_MANUAL", q.BASE_MANUAL, { t: "date" })) : "") + fldd("적용 기준일", '<div class="ro">' + (bd ? esc(bd) : '<span class="ph">날짜 없음</span>') + "</div>") + "</div></section>";
-    h += '<section class="card o8"><h2>③ 인증 · 설비 현황 <small>예 / 아니오 / 모름</small></h2><div class="ff ff3">' + PRE_YN.map(function (a) { return fld(a[1], yn(a[0])); }).join("") + "</div>" +
+    h += '<section class="card o8"><h2>③ 인증 · 설비 현황 <small>예 / 아니오 (확인 전은 모름)</small></h2><div class="ff ff3">' + PRE_YN.map(function (a) { return fld(a[1], yn(a[0])); }).join("") + "</div>" +
       '<p class="note" style="margin-top:8px">공개공지·옥상조경은 위 면적을 넣으면 따라 바뀝니다(0 → 아니오, 0 초과 → 예). 인증·내진은 대장 불러오기 때 채워집니다.</p></section>';
     return h;
   }
