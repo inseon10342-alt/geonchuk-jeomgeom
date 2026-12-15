@@ -212,16 +212,21 @@ function testBld() {
   const r = bldInfoCore_('1153011100-3-02770009');
   if (!r.ok) { Logger.log(JSON.stringify(r)); return; }
   const it = r.items[0] || {};
-  Logger.log('표제부 ' + r.items.length + '건 · 지역지구 ' + r.jijigu.length + '건 · 층별 ' + r.flr.length + '건');
+  Logger.log('표제부 ' + r.items.length + '건 · 지역지구 ' + r.jijigu.length + '건 · 층별 ' + r.flr.length + '건 · 정기점검 이력 ' + (r.hist ? r.hist.length + '건' : '조회 실패'));
   Logger.log('표제부 항목: ' + JSON.stringify(it.raw));
   Logger.log('지역지구 예: ' + JSON.stringify(r.jijigu.slice(0, 3)));
   Logger.log('층별 예: ' + JSON.stringify(r.flr.slice(0, 2)));
+  Logger.log('정기점검 이력 ' + (r.hist ? r.hist.length + '건: ' + JSON.stringify(r.hist.slice(0, 5)) : '조회 실패') + (r.warn.length ? ' · 경고: ' + r.warn.join(', ') : ''));
 }
 function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg}
   let res;
   try { res = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); } catch (e) { return { msg: '조회 서버에 연결하지 못했습니다.' }; }
   const txt = res.getContentText('UTF-8');
   let j = null; try { j = JSON.parse(txt); } catch (e) {}
+  if (!j && /<item>/.test(txt) && /<resultCode>00<\/resultCode>/.test(txt)) {   // XML로 온 정상 응답
+    return { items: (txt.match(/<item>[\s\S]*?<\/item>/g) || []).map(function (b) { const o = {}; (b.match(/<(\w+)>([^<]*)<\/\1>/g) || []).forEach(function (f) { const m = f.match(/<(\w+)>([^<]*)<\/\1>/); o[m[1]] = m[2]; }); return o; }) };
+  }
+  if (!j && /<resultCode>00<\/resultCode>/.test(txt)) return { items: [] };
   if (!j) { const m = txt.match(/<returnAuthMsg>([^<]+)<\/returnAuthMsg>|<resultMsg>([^<]+)<\/resultMsg>/); return { msg: m ? (m[1] || m[2]) : ('응답 오류 (HTTP ' + res.getResponseCode() + ')') }; }
   const body = (j.response || {}).body || {}, head = (j.response || {}).header || {};
   if (head.resultCode && head.resultCode !== '00') return { msg: head.resultMsg || head.resultCode };
@@ -250,7 +255,10 @@ function bldInfoCore_(pk) {
         up: Number(x.grndFlrCnt) || 0, down: Number(x.ugrndFlrCnt) || 0, apr: String(x.useAprDay || '').trim(), strct: String(x.strctCdNm || '').trim(),
         height: Number(x.heit) || 0, elev: Number(x.rideUseElvtCnt) || 0, raw: x }; });
       const jj = bldFetch_(url(base, 'getBrJijiguInfo', plat, 50)), fl = bldFetch_(url(base, 'getBrFlrOulnInfo', plat, 300));   // 실패해도 표제부는 돌려줌
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : ''].filter(String) };
+      // 정기점검 이력: 국토교통부_건축HUB_건축물유지점검정보 서비스 getMaintenanceHistory (활용가이드 1.0)
+      const hs = bldFetch_('https://apis.data.go.kr/1613000/MtnChkHubService/getMaintenanceHistory?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&bun=' + q.bun + '&ji=' + q.ji + '&numOfRows=100&pageNo=1&_type=json');
+      const hist = hs.msg ? null : (hs.items || []).map(function (h) { return { id: String(h.chkOprtnPk || ''), bpk: String(h.mgmBldrgstPk || ''), co: String(h.chkCoNm || '').trim(), start: String(h.chkStrtDay || '').trim(), submit: String(h.submitDe || '').trim(), bld: String(h.bldNm || '').trim(), dong: String(h.dongNm || '').trim() }; });
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
