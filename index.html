@@ -421,7 +421,7 @@ button.ot { padding: 0 14px 0 12px; } .ot svg { width: 16px; height: 16px; strok
 .dcols[data-t="d"] .o1, .dcols[data-t="d"] .o2, .dcols[data-t="d"] .o3, .dcols[data-t="d"] .o4, .dcols[data-t="d"] .o5 { display: none; }
 .dtabs { margin-top: 4px; }
 .dcols:not([data-t="p"]) .o8, .dcols[data-t="p"] .o1, .dcols[data-t="p"] .o2, .dcols[data-t="p"] .o3, .dcols[data-t="p"] .o4, .dcols[data-t="p"] .o5, .dcols[data-t="p"] .o6, .dcols[data-t="p"] .o7 { display: none; }
-.dcols .o8 { order: 8; } .pfjs { max-height: 260px; overflow: auto; font-size: 11.5px; background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 8px; white-space: pre-wrap; word-break: break-all; } .note.est{color:#1F6F4A;margin-top:4px;font-size:12px} .ro { padding: 7px 9px; border: 1px dashed var(--line); border-radius: 6px; min-height: 36px; background: var(--surface2); }
+.dcols .o8 { order: 8; } .pfjs { max-height: 260px; overflow: auto; font-size: 11.5px; background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 8px; white-space: pre-wrap; word-break: break-all; } .siteref{margin:2px 0 6px} .siteref .sub{font-size:14px;margin:0 0 6px} .siteref .sub small{font-weight:400;color:var(--muted,#667085)} .siteref td.num{text-align:right;white-space:nowrap} .siteref td .note{font-size:11.5px;margin-top:2px} .note.est{color:#1F6F4A;margin-top:4px;font-size:12px} .ro { padding: 7px 9px; border: 1px dashed var(--line); border-radius: 6px; min-height: 36px; background: var(--surface2); }
 @media (min-width: 900px) { .ff.ff3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .bldrow { display: flex; gap: 8px; } .bldrow input { flex: 1; min-width: 0; } .bldrow .btn { flex: none; }
 .bldres { margin-top: 10px; padding: 12px; border: 1px solid var(--accent, #0A7A55); border-radius: 10px; background: var(--surface2); }
@@ -974,7 +974,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       '<p class="note" style="margin-top:8px">노임단가는 엔지니어링 노임단가가 바뀌면 고치세요. 견적서 엑셀의 산출서에도 이 단가가 들어갑니다. 직접경비 칸은 견적서 양식에 100,000원으로 인쇄되어 있어, 바꾸면 PDF 산출서 직접경비 칸과 금액이 달라집니다.</p></section>' +
       '<section class="card"><h2>계약서 “을” · 견적서 정보</h2><div class="ff">' + fld("상호", I("company.cname", c.company.cname), "wide") + fld("사업자등록번호", I("company.bizNo", c.company.bizNo)) + fld("전화", I("company.tel", c.company.tel)) + fld("팩스", I("company.fax", c.company.fax)) +
       fld("주소", I("company.caddr", c.company.caddr), "wide") + fld("입금 계좌 (계약서 9.계좌번호)", I("company.bank", c.company.bank)) + fld("예금주", I("company.acct", c.company.acct)) + fld("견적서 수신 기본값", I("recv", c.recv), "wide") + "</div></section>" +
-      themeCard() + sealOne("seal", "사용인감 등록", "견적서와 계약서의 박영길 (인) 자리에 자동으로 찍힙니다.") +
+      themeCard() + fieldCard() + sealOne("seal", "사용인감 등록", "견적서와 계약서의 박영길 (인) 자리에 자동으로 찍힙니다.") +
       '<section class="card"><h2>백업 내려받기 (JSON 파일)</h2><p class="note" style="margin-bottom:8px">용역·거래처·설정을 한 파일로 저장합니다. 자동 백업과 별개로 가끔 받아 두세요.</p><button type="button" class="btn pri" data-act="bkp-json">백업 파일 내려받기</button></section>' +
       '<section class="card"><h2>자료 가져오기 (JSON 파일)</h2><p class="note" style="margin-bottom:8px">백업 파일이나 기존 계약 목록 파일을 한꺼번에 넣습니다. 이미 있는 항목(같은 번호)은 건드리지 않고 없는 것만 추가합니다.</p><button type="button" class="btn" data-act="imp">JSON 파일 선택</button><input type="file" id="imp-f" accept=".json,application/json" hidden></section></div>';
   }
@@ -1157,7 +1157,25 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       return "<tr><td>" + esc(e.ho || "") + "호기</td><td>" + esc(e.no) + "</td><td>" + esc([e.kind, e.form].filter(Boolean).join(" · ")) + "</td><td>" + esc([e.cap, e.sect].filter(Boolean).join(" · ")) + "</td><td" + (exp ? ' style="color:#B42318"' : "") + ">" + esc((e.from || "") + " ~ " + (e.to || "")) + "</td><td>" + esc([e.last, e.lastKind, e.result].filter(Boolean).join(" ")) + "</td><td>" + esc(e.mnt || "") + (warn.length ? '<br><span class="note" style="color:#B54708">' + esc(warn.join(" · ")) + "</span>" : "") + "</td></tr>"; }).join("");
     return fldd("승강기 (승강기안전공단 등록)", '<div class="ro">' + head + "</div>" + (rows ? '<div class="tw" style="margin-top:6px"><table class="t"><thead><tr><th>호기</th><th>승강기번호</th><th>종류</th><th>인승·운행구간</th><th>검사 유효기간</th><th>최종검사</th><th>유지보수</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : ""), "wide");
   }
-  function landHTML(p) { return roadSideHTML(p) + roadPlanHTML(p) + atchHTML(p) + areaCmpHTML(p) + cadHTML(p) + drawHTML(p); }
+  function landHTML(p) { return siteRefHTML(p) + drawHTML(p); }
+  function siteRefHTML(p) {   /* 대지·도로 참고자료: 필지 표 + 도로 표 (공공데이터) */
+    var L = p.land, A = (p.atch || []).filter(function (a) { return a.jibun; }), C = p.cad, LU = p.landUse; if (!L && !A.length && !Array.isArray(C) && !Array.isArray(LU)) return "";
+    var r2 = function (v) { return (Math.round(v * 100) / 100).toLocaleString("ko-KR"); }, d = String(p.bldPk || "").replace(/\D/g, ""), main = d.length >= 19 ? Number(d.slice(11, 15)) + (Number(d.slice(15, 19)) ? "-" + Number(d.slice(15, 19)) : "") : "본번";
+    var rs = function (code) { return code ? "<b>" + esc(code) + "</b>" + (ROADSIDE[code] ? '<div class="note">' + esc(ROADSIDE[code]) + "</div>" : "") : '<span class="ph">-</span>'; };
+    var lots = [{ jb: main + " (본번)", jm: L && L.jimok, ar: L && L.area, rd: L && L.road, ok: !!(L && L.area) }].concat(A.map(function (a) { return { jb: a.jibun, jm: a.jimok, ar: a.area, rd: a.road, ok: !!Number(a.area) }; }));
+    var miss = lots.filter(function (x) { return !x.ok; }), sum = lots.reduce(function (t, x) { return t + (Number(x.ar) || 0); }, 0), site = Number(pre(p).B_SITE) || 0, diff = site ? Math.round((sum - site) * 100) / 100 : null;
+    var cmp = !site ? "" : miss.length ? '<span style="color:#B54708">' + esc(miss.map(function (x) { return x.jb; }).join(", ")) + " 면적 조회 실패 — 대장 불러오기를 다시 하세요</span>" : Math.abs(diff) < 0.5 ? "대장 대지면적 " + r2(site) + "㎡와 같음" : '<span style="color:#B54708">대장 대지면적 ' + r2(site) + "㎡와 " + (diff > 0 ? "+" : "") + r2(diff) + "㎡ 차이 — 대지 분할·합병·도로 편입 등 확인</span>";
+    var h = '<div class="wide siteref"><h3 class="sub">대지·도로 참고자료 <small>공공데이터 · 확인용</small></h3>';
+    if (L || A.length) h += '<div class="tw"><table class="t"><thead><tr><th>필지</th><th>지목</th><th>면적 (㎡)</th><th>도로접면' + (L && L.year ? " (" + esc(L.year) + "년)" : "") + "</th></tr></thead><tbody>" +
+      lots.map(function (x) { return "<tr><td>" + esc(x.jb) + "</td><td>" + esc(x.jm || "-") + '</td><td class="num">' + (x.ok ? r2(x.ar) : '<span style="color:#B54708">조회 실패</span>') + "</td><td>" + rs(x.rd) + "</td></tr>"; }).join("") +
+      (lots.length > 1 || site ? '<tr><td><b>합계</b></td><td></td><td class="num"><b>' + (miss.length ? "-" : r2(sum)) + "</b></td><td>" + cmp + "</td></tr>" : "") + "</tbody></table></div>";
+    var RP = (LU || []).filter(function (x) { return /[광대중소]로\s*\d\s*류|광로|도로/.test(x.nm); });
+    if (Array.isArray(C) || RP.length) h += '<div class="tw" style="margin-top:8px"><table class="t"><thead><tr><th>면</th><th>접한 도로 필지</th><th>폭 (약, m)</th><th>접한 길이 (약, m)</th></tr></thead><tbody>' +
+      (Array.isArray(C) && C.length ? C.map(function (f, i) { return "<tr><td>" + (i + 1) + "면" + (i === 0 ? " (전면)" : "") + "</td><td>" + esc(f.road) + '</td><td class="num">' + f.width + '</td><td class="num">' + f.len + "</td></tr>"; }).join("") : '<tr><td colspan="4" class="note">지적도에서 맞닿은 도로 필지를 찾지 못함</td></tr>') + "</tbody></table></div>" +
+      '<p class="note">지적도 경계 기준이라 실제 차도·보도 폭과 다를 수 있습니다. 아래 도로 칸이 모두 비어 있을 때만 이 값으로 채웁니다.' +
+      (RP.length ? " · 토지이용계획 도시계획도로: " + RP.map(function (x) { return esc(x.nm) + (x.c ? "(" + esc(x.c) + ")" : ""); }).join(", ") + (RP.some(function (x) { return /폭/.test(x.nm); }) ? "" : " — 등급·폭 지정 없음") : "") + "</p>";
+    return h + "</div>";
+  }
   function ymdDot(v) { v = String(v || ""); return /^\d{8}$/.test(v) ? v.slice(0, 4) + "." + v.slice(4, 6) + "." + v.slice(6, 8) : v; }
   function safetyHTML(p, q) {   /* 국가안전정보 통합공개: FMS·건축물 점검 이력 */
     var S2 = p.safety; if (!S2) return ""; if (!S2.facs.length) return '<p class="note wide">국가안전정보 통합공개: 이 지번으로 등록된 FMS·건축물 시설 없음</p>';
@@ -1231,13 +1249,82 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       "B_LANDAREA", "B_ROOFAREA", "B_OPENAREA", "B_ROADW", "B_ROADL", "B_ROADW2", "B_ROADL2", "B_ROADW3", "B_ROADL3", "B_ROADW4", "B_ROADL4", "B_EXLAW", "B_EXPERIOD", "B_HGT_FIELD"].forEach(function (k) { put(k, q[k]); });
     put("BASE_SEL", q.BASE_SEL || "사용승인일"); if ((q.BASE_SEL || "") === "직접입력") put("BASE_MANUAL", q.BASE_MANUAL);
     PRE_YN.forEach(function (a) { put(a[0], q[a[0]]); });
+    inp.F_STRUCTEX = (p.ctStruct || "√") === "생략" ? "예" : "아니오";   /* 현장앱 답변서 4장: 구조안전 점검 제외 대상 (키가 없으면 「예」가 되므로 꼭 보냄) */
     return { action: "prefill", token: "<로그인 토큰>", contractId: p.id, mode: p.bid ? "update" : "new", bid: p.bid || "", inspect: { round: String(p.round || ""), inspectDate: p.inspectDate || "", manager: p.manager || "" }, input: inp, prev: null, ref: refOf(p) };
+  }
+  /* ---- 현장점검앱 연동 (답변서 2026-12-15): 주소·PIN·토큰은 이 기기 localStorage에만 ---- */
+  function fcfg() { try { return JSON.parse(localStorage.getItem("gj_field") || "{}") || {}; } catch (e) { return {}; } }
+  function fcfgSet(o) { try { localStorage.setItem("gj_field", JSON.stringify(o)); } catch (e) {} }
+  async function fpost(url, body) {
+    var r = await fetch(url, { method: "POST", redirect: "follow", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+    var t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "현장앱 응답을 읽을 수 없습니다 (주소를 확인하세요)." }; }
+  }
+  async function flogin(force) {
+    var c = fcfg(); if (!c.url || !c.pin) throw new Error("설정 탭에서 현장앱 서버 주소와 연동 PIN을 먼저 넣어 주세요.");
+    if (!force && c.token && (!c.exp || new Date(c.exp) > new Date())) return c.token;
+    var j = await fpost(c.url, { action: "login", link: true, pin: c.pin });
+    if (!j.ok || !j.token) throw new Error(j.error || "현장앱 로그인 실패");
+    c.token = j.token; c.exp = (j.user && j.user.exp) || ""; fcfgSet(c); return c.token;
+  }
+  async function fcall(body) {   /* 토큰 만료(auth:true)면 한 번 다시 로그인 */
+    var c = fcfg(), tk = await flogin(false), j = await fpost(c.url, Object.assign({}, body, { token: tk }));
+    if (j && j.auth) { tk = await flogin(true); j = await fpost(c.url, Object.assign({}, body, { token: tk })); }
+    return j || { ok: false, error: "응답 없음" };
+  }
+  function fsum(b) {   /* listBuildings·prefillStatus 건물 요약 → 계약 문서에 저장할 값 */
+    var sm = b.summary || {}, pg = b.progress || {};
+    return { bid: b.bid, name: b.name, state: b.prefillState || "", rev: b.prefillRev || sm.rev || "", sentAt: b.prefillAt || "", appliedAt: sm.appliedAt || "", counts: sm.counts || null,
+      na: (sm.naItems || []).map(function (x) { return (x.no ? x.no + ". " : "") + x.item; }), chk: (sm.checkItems || []).map(function (x) { return (x.no ? x.no + ". " : "") + x.item; }),
+      pct: pg.pct, judged: pg.judged, items: pg.items, photos: pg.photos, done: !!b.fieldDone, status: b.status || "", archived: b.archived || "", at: today() + " " + new Date().toTimeString().slice(0, 5) };
+  }
+  function fieldCard() {
+    var c = fcfg();
+    return '<section class="card"><h2>현장점검앱 연동</h2><p class="note" style="margin-bottom:8px">현장점검앱 [설정 → 계약관리앱 연동]에서 정한 <b>연동 PIN</b>과 현장앱 서버 주소(…/exec)를 넣으세요. 둘 다 <b>이 기기에만</b> 저장되고 저장소(DB)·GitHub에는 들어가지 않습니다.</p>' +
+      '<div class="ff"><div class="fld wide"><label for="field-url">현장앱 서버 주소</label><input id="field-url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(c.url || "") + '"></div>' +
+      '<div class="fld"><label for="field-pin">연동 PIN</label><input id="field-pin" type="password" autocomplete="off" placeholder="6자리 이상" value="' + esc(c.pin || "") + '"></div></div>' +
+      '<div class="bar" style="margin:8px 0 0"><button type="button" class="btn pri" data-act="field-save"' + (S.pfBusy ? " disabled" : "") + ">" + (S.pfBusy ? "연결 시험 중…" : "저장하고 연결 시험") + '</button>' + (c.url ? '<button type="button" class="btn bad" data-act="field-clear">이 기기에서 지우기</button>' : "") +
+      '<span class="note">' + (c.token ? "연결됨 · 토큰 만료 " + esc(String(c.exp || "").slice(0, 10)) : c.url ? "저장됨 · 아직 로그인 전" : "설정 안 됨") + "</span></div></section>";
+  }
+  function fieldStatusHTML(p) {
+    var F = p.field, c = fcfg(), out = "";
+    if (S.pfCand && S.pfCand.id === p.id) out += '<div class="note" style="margin-top:8px;color:#B54708"><b>현장앱에 같은 이름의 건물이 있습니다.</b> 같은 건물이면 골라서 연결하고, 다른 건물이면 새로 만드세요.<div class="tw"><table class="t"><thead><tr><th>건물</th><th>회차</th><th>점검예정일</th><th>연결된 계약</th><th></th></tr></thead><tbody>' +
+      S.pfCand.list.map(function (k) { return "<tr><td>" + esc(k.name) + "</td><td>" + esc(k.round || "") + "</td><td>" + esc(k.inspectDate || "") + "</td><td>" + esc(k.contractId || "없음") + '</td><td><button type="button" class="btn sm" data-act="pf-link" data-v="' + esc(k.bid) + '">이 건물로 연결</button></td></tr>'; }).join("") +
+      '</tbody></table></div><div class="bar" style="margin:6px 0 0"><button type="button" class="btn" data-act="pf-forcenew">다른 건물 — 새로 만들기</button><button type="button" class="btn" data-act="pf-cand-x">취소</button></div></div>';
+    if (!F) return out + (p.bid ? "" : '<p class="note" style="margin-top:8px">' + (c.url ? "아직 현장앱에 보내지 않았습니다." : "설정 탭에서 현장앱 연동을 먼저 설정하세요.") + "</p>");
+    var stt = F.state === "applied" ? "현장 적용됨" : F.state === "pending" ? "보냄 · 현장 적용 전" : "연결 안 됨";
+    var cnt = F.counts ? " · 해당 " + (F.counts["해당"] || 0) + " / 해당없음 " + (F.counts["해당없음"] || 0) + " / 현장확인 " + (F.counts["현장확인"] || 0) : "";
+    return out + '<div class="note est" style="margin-top:8px"><b>현장앱 상태</b> (' + esc(F.at || "") + " 기준): " + esc(stt) + (F.rev ? " · " + F.rev + "회차 보냄" : "") + cnt +
+      (F.pct != null ? " · 판정 " + (F.judged || 0) + "/" + (F.items || 0) + " (" + F.pct + "%) · 사진 " + (F.photos || 0) + "장" : "") + (F.done ? ' · <b>현장 완료</b>' : "") + (F.archived ? " · 이전 회차로 보관됨" : "") + (F.status ? " · " + esc(F.status) : "") +
+      (F.warn && F.warn.length ? '<br><span style="color:#B54708">경고: ' + esc(F.warn.join(" / ")) + "</span>" : "") +
+      (F.na && F.na.length ? '<details><summary>해당없음 ' + F.na.length + "항목</summary>" + esc(F.na.join(", ")) + "</details>" : "") +
+      (F.chk && F.chk.length ? '<details><summary>현장확인 ' + F.chk.length + "항목</summary>" + esc(F.chk.join(", ")) + "</details>" : "") + "</div>";
+  }
+  async function pfSend(extra) {   /* 답변서 3장: bid 없으면 new, 있으면 update · 오류 코드별 처리 */
+    flushAll(); var p = get("p", S.sel), body = prefillJSON(p); delete body.token; Object.assign(body, extra || {});
+    if (!body.input.B_NAME) { toast("건축물 명칭(또는 용역명)을 먼저 넣어 주세요."); return; }
+    var j;
+    try { S.pfBusy = true; render(); j = await fcall(body); } catch (er) { S.pfBusy = false; toast(er.message || "현장앱 연결 실패"); return render(); } S.pfBusy = false;
+    if (j.ok) { S.pfCand = null; edit("p", p.id, { bid: j.bid, field: Object.assign({}, p.field || {}, { bid: j.bid, name: j.name, state: j.state || "pending", rev: j.rev, sentAt: today(), warn: j.warn || [], at: today() + " " + new Date().toTimeString().slice(0, 5) }) }, 0);
+      toast((j.created ? "현장앱에 새 건물을 만들었습니다" : j.linked ? "현장앱 기존 건물에 연결했습니다" : "현장앱 사전입력을 갱신했습니다") + " (" + j.rev + "회차)" + (j.fieldStarted ? " · 이미 현장 판정·사진이 있어 그대로 둡니다" : "")); return render(); }
+    var cd = j.code || "";
+    if (cd === "sameName") { S.pfCand = { id: p.id, list: j.candidates || [] }; toast("같은 이름의 건물이 현장앱에 있습니다. 아래에서 골라 주세요."); return render(); }
+    if (cd === "contractElsewhere" && j.bid) { edit("p", p.id, { bid: j.bid }, 0); toast("이 계약은 현장앱 건물 " + j.bid + "에 이미 연결돼 있어 그 건물로 고쳤습니다. 다시 보내 주세요."); return render(); }
+    if (cd === "notFound" && p.bid) { edit("p", p.id, { bid: "" }, 0); toast("현장앱에 그 건물이 없어 연결을 지우고 새로 보냅니다."); return pfSend(); }
+    if (cd === "archived") { toast("현장앱에서 이전 회차로 보관된 건물입니다. 새 회차면 [새 회차로 보내기]를 누르세요."); S.pfArch = p.id; return render(); }
+    toast((j.error || "현장앱 오류") + (cd ? " (" + cd + ")" : "")); return render();
+  }
+  async function pfStatus() {
+    var p = get("p", S.sel), j;
+    try { S.pfBusy = true; render(); j = await fcall({ action: "prefillStatus", contractId: p.id }); } catch (er) { S.pfBusy = false; toast(er.message || "현장앱 연결 실패"); return render(); } S.pfBusy = false;
+    if (j.ok && j.building) { edit("p", p.id, { bid: j.building.bid || p.bid, field: Object.assign({}, fsum(j.building), { warn: (p.field || {}).warn }) }, 0); toast("현장앱 상태를 불러왔습니다."); return render(); }
+    toast(j.code === "notFound" ? "현장앱에 이 계약과 연결된 건물이 없습니다." : (j.error || "현장앱 오류")); return render();
   }
   function linkHTML(p) {
     var I = function (f, v, o) { return inp("p", p.id, f, v, o); }, js = JSON.stringify(prefillJSON(p), null, 2), n = Object.keys(prefillJSON(p).input).length;
     return '<section class="card o8"><h2>점검 정보 · 현장점검앱 연동</h2><div class="ff">' + fld("회차", I("round", p.round, { ph: "예: 2" })) + fld("점검예정일", I("inspectDate", p.inspectDate, { t: "date" })) +
       fld("점검 담당자", I("manager", p.manager, { ph: "현장 점검 책임자" })) + fldd("현장앱 건물 (bid)", '<div class="ro">' + (p.bid ? esc(p.bid) : '<span class="ph">연결 전</span>') + "</div>") + "</div>" +
-      '<div class="bar" style="margin:10px 0 0"><button type="button" class="btn pri" data-act="pf-copy">현장앱용 JSON 복사</button><button type="button" class="btn" disabled title="현장점검앱에 prefill이 준비되면 열립니다">현장앱으로 보내기 (준비 중)</button><span class="note">사전입력 ' + n + "칸 · 계약 id " + esc(p.id) + "</span></div>" +
+      '<div class="bar" style="margin:10px 0 0"><button type="button" class="btn" data-act="pf-copy">현장앱용 JSON 복사</button><button type="button" class="btn pri" data-act="pf-send"' + (S.pfBusy ? " disabled" : "") + (fcfg().url ? "" : ' disabled title="설정 탭에서 현장앱 연동을 먼저 설정하세요"') + ">" + (S.pfBusy ? "현장앱과 주고받는 중…" : p.bid ? "현장앱에 다시 보내기 (갱신)" : "현장앱으로 보내기") + "</button>" + (p.bid || p.field ? '<button type="button" class="btn" data-act="pf-status">현장 상태 새로고침</button>' : "") + (S.pfArch === p.id ? '<button type="button" class="btn" data-act="pf-newround">새 회차로 보내기</button>' : "") + '<span class="note">사전입력 ' + n + "칸 · 계약 id " + esc(p.id) + "</span></div>" +
+      fieldStatusHTML(p) +
       '<details style="margin-top:8px"><summary class="note">JSON 미리보기</summary><pre class="pfjs">' + esc(js) + "</pre></details></section>";
   }
   function blcmSort(p) { return (p.blcm || []).slice().sort(function (a, b) { return String(a.period) < String(b.period) ? 1 : -1; }); }
@@ -1682,6 +1769,18 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       catch (er) { S.bldRes = { id: S.sel, err: er.message || "불러오지 못했습니다." }; }
       S.bldBusy = false; return render();
     }
+    if (a === "pf-send") return pfSend();
+    if (a === "pf-status") return pfStatus();
+    if (a === "pf-link") { S.pfCand = null; return pfSend({ mode: "update", bid: b.dataset.v }); }
+    if (a === "pf-forcenew") { S.pfCand = null; return pfSend({ mode: "new", bid: "", forceNew: true }); }
+    if (a === "pf-cand-x") { S.pfCand = null; return render(); }
+    if (a === "pf-newround") { S.pfArch = null; edit("p", S.sel, { bid: "", field: null }, 0); return pfSend({ mode: "new", bid: "" }); }
+    if (a === "field-save") { var fu = (document.getElementById("field-url") || {}).value || "", fp = (document.getElementById("field-pin") || {}).value || "";
+      fu = fu.trim(); fp = fp.trim(); if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(fu)) { toast("현장앱 Apps Script 주소(https://script.google.com/…/exec)를 넣어 주세요."); return; }
+      fcfgSet({ url: fu, pin: fp });
+      try { S.pfBusy = true; render(); await flogin(true); var lb = await fcall({ action: "listBuildings" }); S.pfBusy = false; toast(lb.ok ? "현장앱 연결 성공 · 건물 " + (lb.buildings || []).length + "개" : (lb.error || "연결 실패")); }
+      catch (er) { S.pfBusy = false; toast(er.message || "연결 실패"); } return render(); }
+    if (a === "field-clear") { try { localStorage.removeItem("gj_field"); } catch (e) {} toast("이 기기의 현장앱 연동 정보를 지웠습니다."); return render(); }
     if (a === "pf-copy") {
       flushAll(); var pj = JSON.stringify(prefillJSON(get("p", S.sel)), null, 2);
       try { await navigator.clipboard.writeText(pj); toast("현장앱용 JSON을 복사했습니다."); }

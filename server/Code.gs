@@ -443,14 +443,14 @@ function bldInfoCore_(pk) {
       const bh = blcmHist_(i0.pk), bd = blcmDraw_(i0.pk);
       const sf = safetyInfo_(q, i0.plat, [bname, i0.name].filter(function (n) { return n && !/^\S*[동리가로]\s*\d+(-\d+)?$/.test(n); }));   // 국가안전정보 통합공개(FMS)   // 생애이력 점검이력(다음 점검기간·종합의견)
       const ev = elevList_(items[0] ? items[0].plat : '', bname || (items[0] ? items[0].name : ''));   // 승강기 목록(공단)
-      const land = landInfo_(q, plat);   // 브이월드 토지특성(도로접면 등) · 키 없으면 null
+      let land = landInfo_(q, plat); if (!land.data && land.msg) land = landInfo_(q, plat);   // 실패하면 한 번 더   // 브이월드 토지특성(도로접면 등) · 키 없으면 null
       const lu = landUse_(pnuOf_(q, plat));   // 토지이용계획(도시계획도로 폭)
       // 부속지번 → 각 필지 도로접면 (최대 5필지)
       const aj = bldFetch_(url(base, 'getBrAtchJibunInfo', plat, 50)), atch = [], seenA = {}, atchPnus = [];
       (aj.items || []).forEach(function (a) {
         const b4 = String(a.atchBun || '').trim(), j4 = String(a.atchJi || '').trim(); if (!b4 || atch.length >= 5) return;
         const sg = String(a.atchSigunguCd || q.sigunguCd).trim(), bj = String(a.atchBjdongCd || q.bjdongCd).trim(), pg = String(a.atchPlatGbCd || '0').trim(), key = sg + bj + pg + b4 + j4; if (seenA[key]) return; seenA[key] = 1;
-        const jb = (pg === '1' ? '산 ' : '') + Number(b4) + (Number(j4) ? '-' + Number(j4) : ''), li = land.data || land.msg ? landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4) : { data: null };
+        const jb = (pg === '1' ? '산 ' : '') + Number(b4) + (Number(j4) ? '-' + Number(j4) : ''), li0 = land.data || land.msg ? landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4) : { data: null, msg: '' }, li = li0.data || !li0.msg ? li0 : landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4);   // 실패하면 한 번 더
         atchPnus.push(sg + bj + (pg === '1' ? '2' : '1') + b4 + j4);
         atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '', area: li.data ? li.data.area : 0 }); });
       const en = isApt && Number((i0.raw || {}).hhldCnt) < 200 ? { data: null, msg: '' } : energy_(q, plat);   // 200세대 미만 공동주택은 제공 대상 아님
