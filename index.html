@@ -1124,9 +1124,13 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     return fldd("공동주택 (K-apt)", '<div class="ro">' + esc(A.name) + " · " + A.hh + "세대 · " + esc([A.mgr, A.heat, A.sale].filter(Boolean).join(" · ")) + (A.elev != null ? " · 승강기 " + A.elev + "대" : "") + (A.used ? " · 사용승인 " + esc(ymd(A.used) || A.used) : "") +
       '<br><span class="note">' + esc(D.text) + "</span></div>", "wide");
   }
-  function elevHTML(p, q) {   /* 승강기안전공단 등록 대수 ↔ 대장 승강기 대수 */
-    if (!Array.isArray(p.elev)) return ""; var n = p.elev.length, d = (Number(q.B_EV) || 0) + (Number(q.B_EV2) || 0);
-    return fldd("승강기 (승강기안전공단 등록)", '<div class="ro">' + n + "대" + (d && n !== d ? ' <span class="note" style="color:#B54708">대장 ' + d + "대와 다름 — 에스컬레이터·휠체어리프트·덤웨이터 포함 여부 또는 건물명 검색 차이 확인</span>" : n ? ' <span class="note">대장과 같음</span>' : ' <span class="note">건물명으로 찾지 못함</span>') + "</div>");
+  function elevHTML(p, q) {   /* 승강기안전공단 등록 승강기 ↔ 대장 승강기 대수 · 검사 유효기간 */
+    if (!Array.isArray(p.elev)) return ""; var E = p.elev, n = E.length, d = (Number(q.B_EV) || 0) + (Number(q.B_EV2) || 0), td = today();
+    var head = n + "대" + (d && n !== d ? ' <span class="note" style="color:#B54708">대장 ' + d + "대와 다름 — 에스컬레이터·휠체어리프트 포함 여부 또는 건물명 검색 차이 확인</span>" : n ? ' <span class="note">대장과 같음</span>' : ' <span class="note">건물명으로 찾지 못함</span>');
+    var rows = E.filter(function (e) { return e && e.no; }).map(function (e) {
+      var warn = [], exp = e.to && e.to < td; if (exp) warn.push("검사 유효기간 지남"); if (e.stts && !/운행/.test(e.stts)) warn.push(e.stts); if (/조건부|불합격/.test(e.result || "")) warn.push(e.result);
+      return "<tr><td>" + esc(e.ho || "") + "호기</td><td>" + esc(e.no) + "</td><td>" + esc([e.kind, e.form].filter(Boolean).join(" · ")) + "</td><td>" + esc([e.cap, e.sect].filter(Boolean).join(" · ")) + "</td><td" + (exp ? ' style="color:#B42318"' : "") + ">" + esc((e.from || "") + " ~ " + (e.to || "")) + "</td><td>" + esc([e.last, e.lastKind, e.result].filter(Boolean).join(" ")) + "</td><td>" + esc(e.mnt || "") + (warn.length ? '<br><span class="note" style="color:#B54708">' + esc(warn.join(" · ")) + "</span>" : "") + "</td></tr>"; }).join("");
+    return fldd("승강기 (승강기안전공단 등록)", '<div class="ro">' + head + "</div>" + (rows ? '<div class="tw" style="margin-top:6px"><table class="t"><thead><tr><th>호기</th><th>승강기번호</th><th>종류</th><th>인승·운행구간</th><th>검사 유효기간</th><th>최종검사</th><th>유지보수</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : ""), "wide");
   }
   function landHTML(p) { return roadSideHTML(p) + roadPlanHTML(p) + atchHTML(p); }
   function roadPlanHTML(p) {   /* 토지이용계획: 도시계획도로(폭 범위) 접함·저촉 */

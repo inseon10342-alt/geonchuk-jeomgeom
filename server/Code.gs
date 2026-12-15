@@ -283,14 +283,17 @@ function elevList_(plat, bname) {
   let r = bldFetch_(base + '&sigungu=' + encodeURIComponent(sgg));
   if (!r.msg && !r.items.length && sgg) r = bldFetch_(base);   // 시군구 표기가 달라 0건이면 시군구 없이
   if (r.msg) return { rows: null, msg: r.msg };
-  const rows = r.items.map(function (x) { const o = {}; Object.keys(x).forEach(function (kk) { const v = String(x[kk] == null ? '' : x[kk]).trim(); if (v) o[kk] = v; }); return o; });
+  const tv = function (v) { v = String(v == null ? '' : v).trim(); return /^-+$/.test(v) ? '' : v; };   // 필요한 항목만 (관리소장 이름·전화 등 개인정보는 저장 안 함)
+  const rows = r.items.map(function (x) { return { no: tv(x.elevatorNo), ho: tv(x.elvtrAsignNo), div: tv(x.elvtrDivNm), kind: tv(x.elvtrKindNm), form: tv(x.elvtrFormNm), cap: tv(x.ratedCap), load: tv(x.liveLoad), sect: tv(x.shuttleSection), stts: tv(x.elvtrStts),
+    inst: tv(x.installationDe), from: tv(x.applcBeDt), to: tv(x.applcEnDt), last: tv(x.lastInspctDe), lastKind: tv(x.lastInspctKind), result: tv(x.lastResultNm), mnt: tv(x.mntCpnyNm), bld: tv(x.buldNm) }; })
+    .sort(function (a, b) { return (Number(a.ho) || 0) - (Number(b.ho) || 0); });
   return { rows: rows, msg: '' };
 }
 function testElv() {   // 실행 → 로그 전달 (키 값은 찍지 않음)
   const r = elevList_('서울특별시 구로구 천왕동 277-9번지', '천왕센타프라자');
   Logger.log('승강기목록 → ' + (r.msg ? '실패: ' + r.msg : r.rows.length + '건 · ' + JSON.stringify(r.rows.slice(0, 3))));
   if (!r.rows || !r.rows.length) return;
-  const no = Object.keys(r.rows[0]).filter(function (kk) { return /elevator_?no|elvtr_?no|elevatorNo/i.test(kk); }).map(function (kk) { return r.rows[0][kk]; })[0];
+  const no = r.rows[0].no;
   if (!no) { Logger.log('승강기번호 항목을 못 찾음'); return; }
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(), k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key);
   ['getElevatorViewM', 'getElvtrInspctInqireM'].forEach(function (op) {
