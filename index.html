@@ -1096,6 +1096,9 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var mu = useArea(q, /문화\s*및\s*집회|종교시설|판매시설|여객|종합병원|관광\s*숙박/), multi = F >= 16 || mu >= 5000;
     if (multi) o.F_INTER = (F >= 16 ? "16층 이상" : "다중이용 용도 바닥면적 " + Math.round(mu) + "㎡ ≥ 5,000㎡") + " → 다중이용 건축물 → 실내건축 적용 대상 (건축법 시행령 제61조의2 제1호)";
     if ((p.hdcr || []).some(function (t) { return /옹벽|석축/.test(t); })) o.F_RWALL = "건축인허가 공작물관리대장에 옹벽·석축 등록";
+    var up5 = String(q.B_FLOORUSE || "").split(/,\s*/).filter(function (ln) { var m = ln.match(/^\s*(\d+)\s*층/); return m && Number(m[1]) >= 5; }).join(" ");
+    var rp = up5.match(/공연장|종교집회장|인터넷컴퓨터게임|문화\s*및\s*집회|종교시설|판매시설|주점|장례/g);
+    if (F >= 5 && rp) o.F_ROOFP = "5층 이상 층에 " + uq(rp) + " → 옥상광장 설치 대상 추정 (건축법 시행령 제40조②, 공연장 등은 300㎡ 이상 조건 확인)";
     if (Array.isArray(p.draw) && p.draw.length) o.F_DRAW = "생애이력 시스템에 도면 " + p.draw.length + "건 등록 (" + p.draw.map(function (d) { return d.kind; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).slice(0, 4).join("·") + ") — 내려받아 보유";
     var AD = aptDuty(p.apt); if (p.apt) apt = true;
     if (apt) { if (F >= 16) law.push("시설물안전법 제2종 (16층 이상 공동주택)"); var hh = Number(q.B_HH) || 0;
@@ -1105,7 +1108,17 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var FM = ((p.safety || {}).facs || []).filter(function (f) { return /FMS/i.test(f.se); });
     if (FM.length) { law = law.filter(function (l) { return !/^시설물안전법|^대장 기준/.test(l); }); law.unshift("시설물안전법 (FMS 등록 " + FM.map(function (f) { return f.cd; }).join(", ") + ")"); }
     var hasBase = H || F || A; if (hasBase && !law.length) law.push("대장 기준 시설물안전법 1·2종 아님 (3종 지정 여부는 구청 확인)");
-    return { yn: o, law: law.join(" / ") };
+    var notes = [], zone = String(q.B_ZONE || ""), LU = p.landUse;
+    if (zone) notes.push(/전용주거|일반주거/.test(zone) ? "일조 높이제한: 적용 대상 (" + zone + " — 건축법 제61조①)" : "일조 높이제한: 해당 없음 (" + zone + ")");
+    if (Array.isArray(LU)) {
+      var hl = LU.filter(function (x) { return /가로구역|최고고도|고도지구|높이/.test(x.nm); }).map(function (x) { return x.nm + (x.c ? "(" + x.c + ")" : ""); });
+      notes.push("구역별 높이제한: " + (hl.length ? hl.join(", ") : "토지이용계획에 높이 관련 지정 없음"));
+      var bl = LU.filter(function (x) { return /건축선|건축한계선|건축지정선|벽면지정선|벽면한계선/.test(x.nm); }).map(function (x) { return x.nm + (x.c ? "(" + x.c + ")" : ""); });
+      notes.push("건축선: " + (bl.length ? bl.join(", ") + " — 지정 건축선 유지 확인" : "토지이용계획에 지정 건축선 없음 (도로 너비에 따른 건축선은 별도 확인)"));
+    }
+    if (F || H) notes.push(F >= 50 || H >= 200 ? "피난안전구역: 초고층 (50층 이상 또는 200m 이상) → 30개 층마다 설치 대상 (시행령 제34조③)" : F >= 30 || H >= 120 ? "피난안전구역: 준초고층 (30층 이상 또는 120m 이상) → 전체 층수 1/2 층 ±5개 층에 설치 대상 (시행령 제34조④)" : "피난안전구역: 해당 없음 (" + F + "층" + (H ? ", " + H + "m" : "") + ")");
+    var D = Number(q.B_FDN) || 0; if (q.B_FDN !== undefined && q.B_FDN !== "") notes.push(D ? "지하층: 지하 " + D + "개 층 — 지하층 점검 대상" : "지하층: 없음 → 해당 없음");
+    return { yn: o, law: law.join(" / "), notes: notes };
   }
   function estApply(p) {   /* 「모름」(빈) 칸만 예로 채움 */
     var q = pre(p), E = estOf(p), x = {}; Object.keys(E.yn).forEach(function (k) { if (!q[k] || q[k] === "모름") x[k] = "예"; }); return x;
@@ -1196,7 +1209,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     put("cityPlanRoads", (p.landUse || []).filter(function (x) { return /[광대중소]로\s*\d\s*류|광로|도로/.test(x.nm); }));
     put("cadastralRoads", p.cad); put("subLots", p.atch); put("drawings", p.draw);
     put("safety", p.safety && p.safety.facs.length ? p.safety : null);
-    var E = estOf(p); put("legalEstimates", Object.keys(E.yn).length || E.law ? { yn: E.yn, otherLaw: E.law } : null);
+    var E = estOf(p); put("legalEstimates", Object.keys(E.yn).length || E.law || E.notes.length ? { yn: E.yn, otherLaw: E.law, notes: E.notes } : null);
     return Object.keys(r).length ? r : null;
   }
   function prefillName(p) { var b = String(p.bld || "").trim(); if (b) return b; return String(p.name || "").replace(/\s*건축물\s*관리\s*점검\s*용역\s*$/, "").replace(/\(.*\)$/, "").trim() || String(p.site || "").trim(); }
@@ -1266,6 +1279,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     h += '<section class="card o8"><h2>② 적용 기준일 <small>사전검토 판정에 쓰는 날짜</small></h2><div class="ff">' + fld("기준일 선택", selc("p", p.id, "pre.BASE_SEL", q.BASE_SEL || "사용승인일", PRE_BASE)) +
       (q.BASE_SEL === "직접입력" ? fld("직접입력 기준일", I("pre.BASE_MANUAL", q.BASE_MANUAL, { t: "date" })) : "") + fldd("적용 기준일", '<div class="ro">' + (bd ? esc(bd) : '<span class="ph">날짜 없음</span>') + "</div>") + "</div></section>";
     h += '<section class="card o8"><h2>③ 인증 · 설비 현황 <small>예 / 아니오 (확인 전은 모름)</small></h2><div class="ff ff3">' + PRE_YN.map(function (a) { var e = EST.yn[a[0]]; return fld(a[1], yn(a[0]) + (e ? '<div class="note est">' + (a[0] === "F_DRAW" ? "자료 확인: " : "법정 대상 추정: ") + esc(e) + "</div>" : "")); }).join("") + "</div>" +
+      (EST.notes.length ? '<div class="note est" style="margin-top:8px"><b>그 밖의 점검항목 해당 여부 (대장·토지이용계획 기준)</b><br>' + EST.notes.map(esc).join("<br>") + "</div>" : "") +
       (Object.keys(EST.yn).length ? '<div class="bar" style="margin:8px 0 0"><button type="button" class="btn" data-act="est-apply">추정값을 「모름」 칸에 넣기</button><span class="note">설치 대상 = 실제 설치 여부와 다를 수 있으니 현장에서 확인</span></div>' : "") +
       '<p class="note" style="margin-top:8px">공개공지·옥상조경은 위 면적을 넣으면 따라 바뀝니다(0 → 아니오, 0 초과 → 예). 인증·내진은 대장 불러오기 때 채워집니다.</p></section>';
     return h;
