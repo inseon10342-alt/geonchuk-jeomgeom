@@ -1666,7 +1666,10 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       if (S.bldRes.apt) pt2.apt = S.bldRes.apt;
       if (Array.isArray(S.bldRes.blcm)) pt2.blcm = S.bldRes.blcm;
       if (Array.isArray(S.bldRes.draw)) pt2.draw = S.bldRes.draw;
-      if (S.bldRes.safety) pt2.safety = S.bldRes.safety;
+      if (S.bldRes.safety) { pt2.safety = S.bldRes.safety;   /* FMS 등록·점검 기록이 있으면 타법 근거·기간을 빈칸에만 자동 입력 (구조안전 생략 여부는 직접) */
+        var fm = (S.bldRes.safety.facs || []).filter(function (f) { return /FMS/i.test(f.se); }), lc = (S.bldRes.safety.chk || []).filter(function (c) { return /FMS/i.test(c.se) && c.start; })[0];
+        if (fm.length && !String(q0.B_EXLAW || "").trim()) px.B_EXLAW = "시설물안전법 (FMS 등록 " + fm.map(function (f) { return f.cd; }).join(", ") + ")";
+        if (lc && !String(q0.B_EXPERIOD || "").trim()) px.B_EXPERIOD = ymdDot(lc.start) + "~" + ymdDot(lc.end || lc.start); }
       var rw0 = (S.bldRes.items[S.bldRes.sel || 0] || {}).raw || {}; if ("indrAutoUtcnt" in rw0 || "indrMechUtcnt" in rw0) pt2.park = { auto: (Number(rw0.indrAutoUtcnt) || 0) + (Number(rw0.oudrAutoUtcnt) || 0), mech: (Number(rw0.indrMechUtcnt) || 0) + (Number(rw0.oudrMechUtcnt) || 0) };
       var exP = estApply(Object.assign({}, ap, pt2, { pre: Object.assign({}, pre(ap), px) })); Object.keys(exP).forEach(function (k) { px[k] = exP[k]; });   /* 법정 대상 추정: 모름 칸만 */
       if (Object.keys(px).length) pt2.pre = px;
