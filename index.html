@@ -1027,7 +1027,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   var PRE_B = [["B_LANDAREA", "조경면적 (기준, ㎡)", "대장 ※조경면적", "num"], ["B_ROOFAREA", "옥상조경면적 (기준, ㎡)", "사용승인도서 · 0이면 옥상조경 해당없음", "num"], ["B_OPENAREA", "공개공지 면적 (기준, ㎡)", "대장 ※공개공지 · 0이면 해당없음", "num"],
     ["B_ROADW", "도로 1면(전면) 폭 (m)", "토지이용계획확인원·배치도", "num"], ["B_ROADL", "도로 1면 접하는 길이 (m)", "", "num"], ["B_ROADW2", "도로 2면 폭 (m)", "없으면 비워 둠", "num"], ["B_ROADL2", "도로 2면 접하는 길이 (m)", "", "num"],
     ["B_ROADW3", "도로 3면 폭 (m)", "", "num"], ["B_ROADL3", "도로 3면 접하는 길이 (m)", "", "num"], ["B_ROADW4", "도로 4면 폭 (m)", "", "num"], ["B_ROADL4", "도로 4면 접하는 길이 (m)", "", "num"],
-    ["B_HGT_FIELD", "건축물 높이 (현장 실측, m)", "대장에 높이가 없을 때", "num"]];
+    ["B_HGT_FIELD", "건축물 높이 (m)", "대장 값 · 대장에 없으면 현장 실측", "num"]];
   var PRE_YN = [["C_INT", "지능형건축물 인증"], ["C_GREEN", "녹색건축 인증"], ["C_EFF", "에너지효율등급 인증"], ["C_ZEB", "제로에너지건축물 인증"], ["F_ROOFG", "옥상조경"], ["F_OPEN", "공개공지"],
     ["F_TANK", "저수조(고가수조)"], ["F_PUMPW", "급수펌프"], ["F_PUMPD", "배수펌프"], ["F_COOL", "공용 냉방설비"], ["F_HEAT", "공용 난방설비"], ["F_VENT", "기계환기설비"], ["F_LIGHT", "피뢰설비"], ["F_TV", "방송 공동수신설비"],
     ["F_POWER", "수배전·발전설비"], ["F_ROOFP", "옥상광장"], ["F_SMOKE", "배연창(배연설비)"], ["F_RWALL", "옹벽·석축"], ["F_SLOPE", "사면·절개지"], ["F_FENCE", "담장"], ["F_INTER", "실내건축 적용 대상"], ["F_DRAW", "사용승인도면 보유 (점검자)"]];
@@ -1043,6 +1043,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var q = p.pre || {}, o = {}; Object.keys(q).forEach(function (k) { if (!PRE_OLD[k]) o[k] = q[k]; });
     Object.keys(PRE_OLD).forEach(function (k) { var n = PRE_OLD[k]; if (o[n] === undefined && q[k] !== undefined && q[k] !== "") o[n] = n === "BASE_SEL" ? BASE_OLD[q[k]] || q[k] : n === "B_HH" ? hhNum(q[k]) : n === "B_FLOORUSE" ? String(q[k]).split(/\n/).join(", ") : q[k]; });
     if (o.B_D_CHANGE === undefined && o.B_CHANGES) o.B_D_CHANGE = chgDateOf(o.B_CHANGES);
+    if (o.B_HGT_FIELD === undefined && o.B_HGT) o.B_HGT_FIELD = o.B_HGT;   /* 이미 불러온 계약: 대장 높이로 보여줌 */
     return o;
   }
   function hhNum(v) { var m = String(v == null ? "" : v).match(/\d+/g); return m ? String(Math.max.apply(null, m.map(Number))) : ""; }
@@ -1061,7 +1062,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function prePatch(R, x) {   /* 대장 원자료 → 사전입력 (대장에서 오는 칸만, 통합도구 키) */
     var r = x.raw || {}, o = {}, set = function (k, v) { if (v !== "" && v != null) o[k] = String(v); };
     set("B_USE", x.use); set("B_USE2", x.etc); set("B_STRUCT", [x.strct, String(r.etcStrct || "").trim()].filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(", "));
-    set("B_SITE", nz(r.platArea)); set("B_BA", nz(r.archArea)); set("B_BCR", nz(r.bcRat)); set("B_FAR", nz(r.vlRat)); set("B_FUP", nz(x.up)); set("B_FDN", nz(x.down)); set("B_HGT", nz(x.height || ""));
+    set("B_SITE", nz(r.platArea)); set("B_BA", nz(r.archArea)); set("B_BCR", nz(r.bcRat)); set("B_FAR", nz(r.vlRat)); set("B_FUP", nz(x.up)); set("B_FDN", nz(x.down)); set("B_HGT", nz(x.height || "")); set("B_HGT_FIELD", nz(x.height || ""));
     set("B_HH", String(Math.max(Number(r.hoCnt) || 0, Number(r.fmlyCnt) || 0, Number(r.hhldCnt) || 0)));
     set("B_EV", nz(x.elev)); set("B_EV2", nz(r.emgenUseElvtCnt)); set("B_D_PERMIT", ymd(r.pmsDay)); set("B_D_START", ymd(r.stcnsDay));
     var qy = String(r.rserthqkDsgnApplyYn == null ? "" : r.rserthqkDsgnApplyYn).trim(); if (qy) o.B_SEIS = /^(1|Y|예|적용)$/i.test(qy) ? "예" : /^(0|N|아니오|미적용)$/i.test(qy) ? "아니오" : undefined; if (!o.B_SEIS) delete o.B_SEIS;
