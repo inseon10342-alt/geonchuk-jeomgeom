@@ -1259,6 +1259,10 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   }
   /* ---- 현장점검앱 연동 (답변서 2026-12-15): 주소·PIN·토큰은 이 기기 localStorage에만 ---- */
   function fcfg() { try { return JSON.parse(localStorage.getItem("gj_field") || "{}") || {}; } catch (e) { return {}; } }
+  function fexp(v) {   /* 토큰 만료: 초·밀리초 숫자 또는 날짜 글자 → Date (모르면 null) */
+    if (v == null || v === "") return null; var n = Number(v);
+    var d = !isNaN(n) && String(v).trim() !== "" ? new Date(n < 1e12 ? n * 1000 : n) : new Date(v); return isNaN(d.getTime()) ? null : d;
+  }
   function fcfgSet(o) { try { localStorage.setItem("gj_field", JSON.stringify(o)); } catch (e) {} }
   async function fpost(url, body) {
     var r = await fetch(url, { method: "POST", redirect: "follow", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
@@ -1266,7 +1270,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   }
   async function flogin(force) {
     var c = fcfg(); if (!c.url || !c.pin) throw new Error("설정 탭에서 현장앱 서버 주소와 연동 PIN을 먼저 넣어 주세요.");
-    if (!force && c.token && (!c.exp || new Date(c.exp) > new Date())) return c.token;
+    if (!force && c.token && (!fexp(c.exp) || fexp(c.exp).getTime() - Date.now() > 60000)) return c.token;
     var j = await fpost(c.url, { action: "login", link: true, pin: c.pin });
     if (!j.ok || !j.token) throw new Error(j.error || "현장앱 로그인 실패");
     c.token = j.token; c.exp = (j.user && j.user.exp) || ""; fcfgSet(c); return c.token;
@@ -1288,7 +1292,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       '<div class="ff"><div class="fld wide"><label for="field-url">현장앱 서버 주소</label><input id="field-url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(c.url || "") + '"></div>' +
       '<div class="fld"><label for="field-pin">연동 PIN</label><input id="field-pin" type="password" autocomplete="off" placeholder="6자리 이상" value="' + esc(c.pin || "") + '"></div></div>' +
       '<div class="bar" style="margin:8px 0 0"><button type="button" class="btn pri" data-act="field-save"' + (S.pfBusy ? " disabled" : "") + ">" + (S.pfBusy ? "연결 시험 중…" : "저장하고 연결 시험") + '</button>' + (c.url ? '<button type="button" class="btn bad" data-act="field-clear">이 기기에서 지우기</button>' : "") +
-      '<span class="note">' + (c.token ? "연결됨 · 토큰 만료 " + esc(String(c.exp || "").slice(0, 10)) : c.url ? "저장됨 · 아직 로그인 전" : "설정 안 됨") + "</span></div></section>";
+      '<span class="note">' + (c.token ? "연결됨" + (fexp(c.exp) ? " · 토큰 만료 " + esc(fexp(c.exp).toISOString().slice(0, 10)) : "") : c.url ? "저장됨 · 아직 로그인 전" : "설정 안 됨") + "</span></div></section>";
   }
   function fieldStatusHTML(p) {
     var F = p.field, c = fcfg(), out = "";
