@@ -272,6 +272,30 @@ function testLand() {   // 실행 → 로그 확인 (키 값은 찍지 않음)
   const r = bldInfoCore_('1153011100102770009');
   Logger.log(r.ok ? '토지특성: ' + JSON.stringify(r.land) + ' · 토지이용계획 ' + (r.landUse ? r.landUse.length + '건: ' + JSON.stringify(r.landUse) : '없음') + ' · 부속지번: ' + JSON.stringify(r.atch) + (r.warn.length ? ' · 경고: ' + r.warn.join(', ') : '') : JSON.stringify(r));
 }
+// 한국승강기안전공단 승강기정보및검사이력 (B553664/ElevatorInformationService)
+var SIDO_SHORT_ = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원도': '강원', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북', '전라남도': '전남', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
+function elevList_(plat, bname) {
+  const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(); if (!key || !bname) return { rows: null, msg: '' };
+  const k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key), t = String(plat || '').trim().split(/\s+/), sido = SIDO_SHORT_[t[0]] || String(t[0] || '').slice(0, 2), sgg = t[1] || '';
+  const base = 'https://apis.data.go.kr/B553664/ElevatorInformationService/getElevatorListM?serviceKey=' + k + '&pageNo=1&numOfRows=100&_type=json&sido=' + encodeURIComponent(sido) + '&buld_nm=' + encodeURIComponent(bname);
+  let r = bldFetch_(base + '&sigungu=' + encodeURIComponent(sgg));
+  if (!r.msg && !r.items.length && sgg) r = bldFetch_(base);   // 시군구 표기가 달라 0건이면 시군구 없이
+  if (r.msg) return { rows: null, msg: r.msg };
+  const rows = r.items.map(function (x) { const o = {}; Object.keys(x).forEach(function (kk) { const v = String(x[kk] == null ? '' : x[kk]).trim(); if (v) o[kk] = v; }); return o; });
+  return { rows: rows, msg: '' };
+}
+function testElv() {   // 실행 → 로그 전달 (키 값은 찍지 않음)
+  const r = elevList_('서울특별시 구로구 천왕동 277-9번지', '천왕센타프라자');
+  Logger.log('승강기목록 → ' + (r.msg ? '실패: ' + r.msg : r.rows.length + '건 · ' + JSON.stringify(r.rows.slice(0, 3))));
+  if (!r.rows || !r.rows.length) return;
+  const no = Object.keys(r.rows[0]).filter(function (kk) { return /elevator_?no|elvtr_?no|elevatorNo/i.test(kk); }).map(function (kk) { return r.rows[0][kk]; })[0];
+  if (!no) { Logger.log('승강기번호 항목을 못 찾음'); return; }
+  const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(), k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key);
+  ['getElevatorViewM', 'getElvtrInspctInqireM'].forEach(function (op) {
+    const x = bldFetch_('https://apis.data.go.kr/B553664/ElevatorInformationService/' + op + '?serviceKey=' + k + '&elevator_no=' + encodeURIComponent(no) + '&pageNo=1&numOfRows=10&_type=json');
+    Logger.log(op + ' (' + no + ') → ' + (x.msg ? '실패: ' + x.msg : x.items.length + '건 · ' + JSON.stringify(x.items.slice(0, 3))));
+  });
+}
 function bldInfoCore_(pk) {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim();
   if (!key) return { ok: false, msg: '서버에 공공데이터 인증키가 없습니다. Apps Script 스크립트 속성에 DATA_GO_KR_KEY 를 넣어 주세요.' };
@@ -310,6 +334,7 @@ function bldInfoCore_(pk) {
       const day8 = function (r) { const ks = ['archPmsDay', 'pmsDay', 'imprprPmsDay', 'realStcnsDay', 'useAprDay']; for (let i = 0; i < ks.length; i++) { const v = String(r[ks[i]] || '').trim(); if (/^\d{8}$/.test(v)) return v; } return ''; };   // crtnDay(자료 등록일)는 변동일이 아니므로 쓰지 않음
       const pms = (pa.msg && pi.msg) ? null : [].concat((pa.items || []).map(function (r) { return { day: day8(r), kind: String(r.archGbCdNm || '').trim(), use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; }),
         (pi.items || []).map(function (r) { return { day: day8(r), kind: '대수선', use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; })).filter(function (r) { return r.kind; });   // 허가일 없는 건도 '허가일 없음'으로 남김
+      const ev = elevList_(items[0] ? items[0].plat : '', bname || (items[0] ? items[0].name : ''));   // 승강기 목록(공단)
       const land = landInfo_(q, plat);   // 브이월드 토지특성(도로접면 등) · 키 없으면 null
       const lu = landUse_(pnuOf_(q, plat));   // 토지이용계획(도시계획도로 폭)
       // 부속지번 → 각 필지 도로접면 (최대 5필지)
@@ -319,8 +344,8 @@ function bldInfoCore_(pk) {
         const sg = String(a.atchSigunguCd || q.sigunguCd).trim(), bj = String(a.atchBjdongCd || q.bjdongCd).trim(), pg = String(a.atchPlatGbCd || '0').trim(), key = sg + bj + pg + b4 + j4; if (seenA[key]) return; seenA[key] = 1;
         const jb = (pg === '1' ? '산 ' : '') + Number(b4) + (Number(j4) ? '-' + Number(j4) : ''), li = land.data || land.msg ? landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4) : { data: null };
         atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '' }); });
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, 
-        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : ''].filter(String) };
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, 
+        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
@@ -330,17 +355,16 @@ function bldInfoCore_(pk) {
 // 국토교통부_공동주택 단지 목록제공 서비스 + 공동주택 기본 정보제공 서비스(V5) 활용신청 후 실행
 function testApt() {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(), k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key);
-  const bjd = '1153011100';   // 구로구 천왕동
-  const lists = ['https://apis.data.go.kr/1613000/AptListService3/getLegaldongAptList3', 'https://apis.data.go.kr/1613000/AptListService2/getLegaldongAptList'];
+  const raw = function (u) {   // 원문 응답 앞부분 (키 값은 찍지 않음)
+    let t = ''; try { t = UrlFetchApp.fetch(u, { muteHttpExceptions: true }).getContentText(); } catch (e) { t = '연결 실패 ' + e; }
+    return t.replace(/\s+/g, ' ').slice(0, 700);
+  };
+  const tries = [
+    ['단지목록 법정동 V3', 'https://apis.data.go.kr/1613000/AptListService3/getLegaldongAptList3?serviceKey=' + k + '&bjdCode=1153011100&numOfRows=5&pageNo=1'],
+    ['단지목록 시군구 V3', 'https://apis.data.go.kr/1613000/AptListService3/getSigunguAptList3?serviceKey=' + k + '&sigunguCode=11530&numOfRows=5&pageNo=1'],
+    ['단지목록 전체 V3', 'https://apis.data.go.kr/1613000/AptListService3/getTotalAptList3?serviceKey=' + k + '&numOfRows=3&pageNo=1']];
   let code = '';
-  lists.forEach(function (u) {
-    const r = bldFetch_(u + '?serviceKey=' + k + '&bjdCode=' + bjd + '&numOfRows=5&pageNo=1&_type=json');
-    Logger.log(u.split('/').slice(-2).join('/') + ' → ' + (r.msg ? '실패: ' + r.msg : r.items.length + '건 · 예: ' + JSON.stringify(r.items.slice(0, 2))));
-    if (!code && r.items && r.items[0]) code = String(r.items[0].kaptCode || '');
-  });
-  if (!code) { Logger.log('단지코드를 못 찾아 기본정보는 건너뜀'); return; }
-  ['getAphusBassInfoV5', 'getAphusDtlInfoV5'].forEach(function (op) {
-    const r = bldFetch_('https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/' + op + '?serviceKey=' + k + '&kaptCode=' + code + '&_type=json');
-    Logger.log(op + ' (' + code + ') → ' + (r.msg ? '실패: ' + r.msg : JSON.stringify(r.items[0] || {})));
-  });
+  tries.forEach(function (t) { const x = raw(t[1]); Logger.log(t[0] + ' → ' + x); if (!code) { const m = x.match(/"kaptCode"\s*:\s*"([^"]+)"|<kaptCode>([^<]+)</); if (m) code = m[1] || m[2]; } });
+  if (!code) { Logger.log('단지코드를 못 찾음'); return; }
+  ['getAphusBassInfoV5', 'getAphusDtlInfoV5'].forEach(function (op) { Logger.log(op + ' (' + code + ') → ' + raw('https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/' + op + '?serviceKey=' + k + '&kaptCode=' + code)); });
 }
