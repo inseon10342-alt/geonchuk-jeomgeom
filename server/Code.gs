@@ -231,33 +231,46 @@ function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg}
   if (!j) { const m = txt.match(/<returnAuthMsg>([^<]+)<\/returnAuthMsg>|<resultMsg>([^<]+)<\/resultMsg>/); return { msg: m ? (m[1] || m[2]) : ('응답 오류 (HTTP ' + res.getResponseCode() + ')') }; }
   const body = (j.response || {}).body || {}, head = (j.response || {}).header || {};
   if (head.resultCode && head.resultCode !== '00') return { msg: head.resultMsg || head.resultCode };
-  let it = (body.items || {}).item; if (!it) return { items: [] }; if (!Array.isArray(it)) it = [it];
+  let it = Array.isArray(body.items) ? body.items : (body.items || {}).item || body.item; if (!it) return { items: [] }; if (!Array.isArray(it)) it = [it];   // K-apt: items 배열·item 단일도 받음
   return { items: it };
 }
 // 브이월드 토지특성정보 (국가중점데이터 getLandCharacteristics) → 도로접면·지목·용도지역·지형
 // 스크립트 속성 VWORLD_KEY (키), VWORLD_DOMAIN (키 발급 때 적은 서비스 URL, 기본 GitHub Pages 주소)
-function landInfo_(q, plat) {
+function pnuOf_(q, plat) { return q.sigunguCd + q.bjdongCd + (plat === '1' ? '2' : '1') + q.bun + q.ji; }
+function vworld_(op, pnu, extra) {   // 브이월드 국가중점데이터 호출 → {rows|msg} (키 없으면 {none:true})
   const key = String(P.getProperty('VWORLD_KEY') || '').trim();
-  if (!key) return { data: null, msg: '' };
+  if (!key) return { none: true };
   const dom = String(P.getProperty('VWORLD_DOMAIN') || 'https://inseon10342-alt.github.io').trim();
-  const pnu = q.sigunguCd + q.bjdongCd + (plat === '1' ? '2' : '1') + q.bun + q.ji;
   let txt = '';
-  try {
-    const res = UrlFetchApp.fetch('https://api.vworld.kr/ned/data/getLandCharacteristics?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(dom) + '&pnu=' + pnu + '&format=json&numOfRows=20&pageNo=1', { muteHttpExceptions: true });
-    txt = res.getContentText();
-  } catch (e) { return { data: null, msg: '연결 실패' }; }
+  try { txt = UrlFetchApp.fetch('https://api.vworld.kr/ned/data/' + op + '?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(dom) + '&pnu=' + pnu + '&format=json&pageNo=1' + (extra || ''), { muteHttpExceptions: true }).getContentText(); }
+  catch (e) { return { msg: '연결 실패' }; }
   let j = null; try { j = JSON.parse(txt); } catch (e) {}
-  if (!j) { const m = txt.match(/<(?:resultMsg|message|errorMessage)>([^<]+)</); return { data: null, msg: m ? m[1] : '응답 형식 오류' }; }
+  if (!j) { const m = txt.match(/<(?:resultMsg|message|errorMessage)>([^<]+)</); return { msg: m ? m[1] : '응답 형식 오류' }; }
   let rows = null;
-  (function find(o) { if (rows || !o || typeof o !== 'object') return; if (Array.isArray(o) && o.length && o[0] && typeof o[0] === 'object' && ('roadSideCodeNm' in o[0] || 'pnu' in o[0])) { rows = o; return; } Object.keys(o).forEach(function (k) { find(o[k]); }); })(j);
-  if (!rows) { const msg = JSON.stringify(j).match(/"(?:resultMsg|message|errorMsg|text)"\s*:\s*"([^"]+)"/); return { data: null, msg: msg ? msg[1] : '자료 없음' }; }
+  (function find(o) { if (rows || !o || typeof o !== 'object') return; if (Array.isArray(o) && o.length && o[0] && typeof o[0] === 'object' && 'pnu' in o[0]) { rows = o; return; } Object.keys(o).forEach(function (k) { find(o[k]); }); })(j);
+  if (!rows) { const msg = JSON.stringify(j).match(/"(?:resultMsg|message|errorMsg|text)"\s*:\s*"([^"]+)"/); return msg && !/정상|NORMAL/i.test(msg[1]) ? { msg: msg[1] } : { rows: [] }; }
+  return { rows: rows };
+}
+// 토지이용계획 (getLandUseAttr): 지역·지구·도시계획도로 + 포함/저촉/접함
+function landUse_(pnu) {
+  const r = vworld_('getLandUseAttr', pnu, '&numOfRows=200');
+  if (r.none) return { data: null, msg: '' }; if (r.msg) return { data: null, msg: r.msg };
+  const seen = {}, out = [];
+  r.rows.forEach(function (x) { const nm = String(x.prposAreaDstrcCodeNm || '').trim(), c = String(x.cnflcAtNm || '').trim(), k = nm + '|' + c; if (nm && !seen[k]) { seen[k] = 1; out.push({ nm: nm, c: c }); } });
+  return { data: out, msg: '' };
+}
+function landInfo_(q, plat, pnuIn) {
+  const pnu = pnuIn || pnuOf_(q, plat);
+  const vr = vworld_('getLandCharacteristics', pnu, '&numOfRows=20');
+  if (vr.none) return { data: null, msg: '' }; if (vr.msg) return { data: null, msg: vr.msg };
+  const rows = vr.rows; if (!rows.length) return { data: null, msg: '자료 없음' };
   rows.sort(function (a, b) { return String(b.stdrYear || '') + String(b.stdrMt || '') < String(a.stdrYear || '') + String(a.stdrMt || '') ? -1 : 1; });
   const r = rows[0], t = function (v) { return String(v == null ? '' : v).trim(); };
   return { data: { pnu: pnu, year: t(r.stdrYear), road: t(r.roadSideCodeNm), jimok: t(r.lndcgrCodeNm), zone: t(r.prposArea1Nm), use: t(r.ladUseSittnNm), shape: t(r.tpgrphFrmCodeNm), height: t(r.tpgrphHgCodeNm) }, msg: '' };
 }
 function testLand() {   // 실행 → 로그 확인 (키 값은 찍지 않음)
   const r = bldInfoCore_('1153011100102770009');
-  Logger.log(r.ok ? '토지특성: ' + JSON.stringify(r.land) + (r.warn.length ? ' · 경고: ' + r.warn.join(', ') : '') : JSON.stringify(r));
+  Logger.log(r.ok ? '토지특성: ' + JSON.stringify(r.land) + ' · 토지이용계획 ' + (r.landUse ? r.landUse.length + '건: ' + JSON.stringify(r.landUse) : '없음') + ' · 부속지번: ' + JSON.stringify(r.atch) + (r.warn.length ? ' · 경고: ' + r.warn.join(', ') : '') : JSON.stringify(r));
 }
 function bldInfoCore_(pk) {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim();
@@ -298,9 +311,36 @@ function bldInfoCore_(pk) {
       const pms = (pa.msg && pi.msg) ? null : [].concat((pa.items || []).map(function (r) { return { day: day8(r), kind: String(r.archGbCdNm || '').trim(), use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; }),
         (pi.items || []).map(function (r) { return { day: day8(r), kind: '대수선', use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; })).filter(function (r) { return r.kind; });   // 허가일 없는 건도 '허가일 없음'으로 남김
       const land = landInfo_(q, plat);   // 브이월드 토지특성(도로접면 등) · 키 없으면 null
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, 
-        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : ''].filter(String) };
+      const lu = landUse_(pnuOf_(q, plat));   // 토지이용계획(도시계획도로 폭)
+      // 부속지번 → 각 필지 도로접면 (최대 5필지)
+      const aj = bldFetch_(url(base, 'getBrAtchJibunInfo', plat, 50)), atch = [], seenA = {};
+      (aj.items || []).forEach(function (a) {
+        const b4 = String(a.atchBun || '').trim(), j4 = String(a.atchJi || '').trim(); if (!b4 || atch.length >= 5) return;
+        const sg = String(a.atchSigunguCd || q.sigunguCd).trim(), bj = String(a.atchBjdongCd || q.bjdongCd).trim(), pg = String(a.atchPlatGbCd || '0').trim(), key = sg + bj + pg + b4 + j4; if (seenA[key]) return; seenA[key] = 1;
+        const jb = (pg === '1' ? '산 ' : '') + Number(b4) + (Number(j4) ? '-' + Number(j4) : ''), li = land.data || land.msg ? landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4) : { data: null };
+        atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '' }); });
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, 
+        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
+}
+
+// 공동주택(K-apt) API 확인용: 실행 → 로그 전달 (키 값은 찍지 않음)
+// 국토교통부_공동주택 단지 목록제공 서비스 + 공동주택 기본 정보제공 서비스(V5) 활용신청 후 실행
+function testApt() {
+  const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(), k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key);
+  const bjd = '1153011100';   // 구로구 천왕동
+  const lists = ['https://apis.data.go.kr/1613000/AptListService3/getLegaldongAptList3', 'https://apis.data.go.kr/1613000/AptListService2/getLegaldongAptList'];
+  let code = '';
+  lists.forEach(function (u) {
+    const r = bldFetch_(u + '?serviceKey=' + k + '&bjdCode=' + bjd + '&numOfRows=5&pageNo=1&_type=json');
+    Logger.log(u.split('/').slice(-2).join('/') + ' → ' + (r.msg ? '실패: ' + r.msg : r.items.length + '건 · 예: ' + JSON.stringify(r.items.slice(0, 2))));
+    if (!code && r.items && r.items[0]) code = String(r.items[0].kaptCode || '');
+  });
+  if (!code) { Logger.log('단지코드를 못 찾아 기본정보는 건너뜀'); return; }
+  ['getAphusBassInfoV5', 'getAphusDtlInfoV5'].forEach(function (op) {
+    const r = bldFetch_('https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/' + op + '?serviceKey=' + k + '&kaptCode=' + code + '&_type=json');
+    Logger.log(op + ' (' + code + ') → ' + (r.msg ? '실패: ' + r.msg : JSON.stringify(r.items[0] || {})));
+  });
 }
