@@ -217,7 +217,7 @@ function testBld() {
   Logger.log('지역지구 예: ' + JSON.stringify(r.jijigu.slice(0, 3)));
   Logger.log('층별 예: ' + JSON.stringify(r.flr.slice(0, 2)));
   Logger.log('정기점검 이력 ' + (r.hist ? r.hist.length + '건: ' + JSON.stringify(r.hist.slice(0, 5)) : '조회 실패') + (r.warn.length ? ' · 경고: ' + r.warn.join(', ') : ''));
-  Logger.log('건물명 ' + r.bname + ' · 도로명 ' + r.road + ' · 인허가 이력 ' + (r.pms ? r.pms.length + '건: ' + JSON.stringify(r.pms) : '조회 실패'));
+  Logger.log('건물명 ' + r.bname + ' · 도로명 ' + r.road + ' · 인허가 이력 ' + (r.pms ? r.pms.length + '건: ' + JSON.stringify(r.pms) : '조회 실패') + ' · 공작물 ' + (r.hdcr ? r.hdcr.length + '건' : '조회 실패'));
 }
 function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg}
   let res;
@@ -267,11 +267,12 @@ function bldInfoCore_(pk) {
       const bname = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0] || '';
       // 건축인허가: 기본개요(신축·증축·용도변경 등) + 대수선 → 변동 이력
       const pmsUrl = function (op) { return 'https://apis.data.go.kr/1613000/ArchPmsHubService/' + op + '?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&platGbCd=' + plat + '&bun=' + q.bun + '&ji=' + q.ji + '&_type=json&numOfRows=100&pageNo=1'; };
-      const pa = bldFetch_(pmsUrl('getApBasisOulnInfo')), pi = bldFetch_(pmsUrl('getApImprprInfo'));
+      const pa = bldFetch_(pmsUrl('getApBasisOulnInfo')), pi = bldFetch_(pmsUrl('getApImprprInfo')), hd = bldFetch_(pmsUrl('getApHdcrMgmRgstInfo'));
+      const hdcr = hd.msg ? null : (hd.items || []).map(function (r) { return Object.keys(r).map(function (k) { return String(r[k] == null ? '' : r[k]).trim(); }).filter(function (v) { return v && !/^[\d.\-]+$/.test(v); }).join(' '); });   // 공작물관리대장(옹벽 등): 글 항목만
       const day8 = function (r) { const ks = ['archPmsDay', 'pmsDay', 'imprprPmsDay', 'realStcnsDay', 'useAprDay']; for (let i = 0; i < ks.length; i++) { const v = String(r[ks[i]] || '').trim(); if (/^\d{8}$/.test(v)) return v; } return ''; };   // crtnDay(자료 등록일)는 변동일이 아니므로 쓰지 않음
       const pms = (pa.msg && pi.msg) ? null : [].concat((pa.items || []).map(function (r) { return { day: day8(r), kind: String(r.archGbCdNm || '').trim(), use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; }),
         (pi.items || []).map(function (r) { return { day: day8(r), kind: '대수선', use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; })).filter(function (r) { return r.kind; });   // 허가일 없는 건도 '허가일 없음'으로 남김
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms,
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr,
         warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : ''].filter(String) };
     }
   }
