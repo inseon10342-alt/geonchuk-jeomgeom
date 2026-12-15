@@ -722,6 +722,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var n = AREA.length - 1; return arr[n] + (a - AREA[n]) * (arr[n] - arr[n - 1]) / (AREA[n] - AREA[n - 1]);
   }
   function baseDate(p) { return p.quoteSentAt || p.requestedAt || today(); }
+  function ctOf(p) { return p.ctStruct || (p.structAdd ? "√" : "생략"); }   /* 계약서 구조안전: 기본 생략(제외), 구조안전 추가옵션이면 √ */
   function yearsOf(p) {   /* 사용승인일부터 견적 기준일까지 (엑셀 DATEDIF 개월 / 12) */
     var a = pd(p.approvedAt), b = pd(baseDate(p)); if (!a || !b) return null;
     var m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (b.getDate() < a.getDate()) m--;
@@ -1270,7 +1271,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       "B_LANDAREA", "B_ROOFAREA", "B_OPENAREA", "B_ROADW", "B_ROADL", "B_ROADW2", "B_ROADL2", "B_ROADW3", "B_ROADL3", "B_ROADW4", "B_ROADL4", "B_EXLAW", "B_EXPERIOD", "B_HGT_FIELD"].forEach(function (k) { put(k, q[k]); });
     put("BASE_SEL", q.BASE_SEL || "사용승인일"); if ((q.BASE_SEL || "") === "직접입력") put("BASE_MANUAL", q.BASE_MANUAL);
     PRE_YN.forEach(function (a) { put(a[0], q[a[0]]); });
-    inp.F_STRUCTEX = (p.ctStruct || "√") === "생략" ? "예" : "아니오";   /* 현장앱 답변서 4장: 구조안전 점검 제외 대상 (키가 없으면 「예」가 되므로 꼭 보냄) */
+    inp.F_STRUCTEX = ctOf(p) === "생략" ? "예" : "아니오";   /* 현장앱 답변서 4장: 구조안전 점검 제외 대상 (키가 없으면 「예」가 되므로 꼭 보냄) */
     return { action: "prefill", token: "<로그인 토큰>", contractId: p.id, mode: p.bid ? "update" : "new", bid: p.bid || "", inspect: { round: String(p.round || ""), inspectDate: p.inspectDate || "", manager: p.manager || "" }, input: inp, prev: null, ref: refOf(p) };
   }
   /* ---- 현장점검앱 연동 (답변서 2026-12-15): 주소·PIN·토큰은 이 기기 localStorage에만 ---- */
@@ -1392,11 +1393,11 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     h += chkHTML(p);
     h += '<section class="card o8"><h2>①-2 현장 비교용 기준값 <small>대장 ※항목 · 사용승인도서 · 현장</small></h2><div class="ff">' + landHTML(p) +
       PRE_B.map(function (a) { return fld(a[1] + (a[2] ? ' <small class="note">' + a[2] + "</small>" : ""), I("pre." + a[0], q[a[0]], { t: a[3] })); }).join("") +
-      fld("구조안전 (계약서와 같은 칸)", selc("p", p.id, "ctStruct", p.ctStruct || "√", [["√", "√ 점검"], ["생략", "생략 (해당 연도 타법 안전점검·진단 실시)"]]).replace('id="', 'id="pre-'), "wide") +
+      fld("구조안전 (계약서와 같은 칸)", selc("p", p.id, "ctStruct", ctOf(p), [["√", "√ 점검"], ["생략", "생략 (구조안전 제외)"]]).replace('id="', 'id="pre-'), "wide") +
       fld("타법 안전점검 근거 (생략 시)", I("pre.B_EXLAW", q.B_EXLAW, { ph: "예: 시설물안전법 / 공동주택관리법 / 도시정비법" })) + fld("타법 안전점검 기간", I("pre.B_EXPERIOD", q.B_EXPERIOD, { ph: "예: 2026.04.16~2026.04.23" })) +
       safetyHTML(p, q) +
       (EST.law ? '<p class="note wide est">' + (/FMS 등록/.test(EST.law) ? "타법 대상 (FMS 등록 확인): " : "타법 대상 추정 (대장 기준): ") + esc(EST.law) + (String(q.B_EXLAW || "").trim() || !/제1종|제2종|공동주택관리법 안전점검|FMS 등록/.test(EST.law) ? "" : ' <button type="button" class="btn sm" data-act="exlaw-put">근거 칸에 넣기</button>') + "</p>" : "") +
-      (p.ctStruct === "생략" && !String(q.B_EXLAW || "").trim() ? '<p class="note wide" style="color:#B54708">※ 구조안전을 생략했는데 타법 안전점검 근거가 비어 있습니다. 해당 연도 결과보고서를 확인하세요.</p>' : "") + "</div></section>";
+      (ctOf(p) === "생략" && p.structAdd && !String(q.B_EXLAW || "").trim() ? '<p class="note wide" style="color:#B54708">※ 구조안전 추가옵션(20년 경과 최초 점검)인데 계약서 구조안전이 생략입니다. 해당 연도 타법 안전점검 근거가 없으면 √로 바꾸세요.</p>' : "") + "</div></section>";
     h += '<section class="card o8"><h2>② 적용 기준일 <small>사전검토 판정에 쓰는 날짜</small></h2><div class="ff">' + fld("기준일 선택", selc("p", p.id, "pre.BASE_SEL", q.BASE_SEL || "사용승인일", PRE_BASE)) +
       (q.BASE_SEL === "직접입력" ? fld("직접입력 기준일", I("pre.BASE_MANUAL", q.BASE_MANUAL, { t: "date" })) : "") + fldd("적용 기준일", '<div class="ro">' + (bd ? esc(bd) : '<span class="ph">날짜 없음</span>') + "</div>") + "</div></section>";
     h += '<section class="card o8"><h2>③ 인증 · 설비 현황 <small>예 / 아니오 (확인 전은 모름)</small></h2><div class="ff ff3">' + PRE_YN.map(function (a) { var e = EST.yn[a[0]]; return fld(a[1], yn(a[0]) + (e ? '<div class="note est">' + (a[0] === "F_DRAW" ? "자료 확인: " : "법정 대상 추정: ") + esc(e) + "</div>" : "")); }).join("") + "</div>" +
@@ -1471,7 +1472,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     var dis = S.gen ? " disabled" : "";
     colR += '<section class="card o4"><h2>서류 (원본 양식으로 내려받기)</h2><div class="ff" style="margin-bottom:10px">' +
       fld("계약 기간 시작 (비우면 계약일)", I("ctStart", p.ctStart, { t: "date" })) + fld("계약 기간 끝 (비우면 점검유효기간 만료일)", I("ctEnd", p.ctEnd, { t: "date" })) +
-      fld("구조안전 (계약서)", selc("p", p.id, "ctStruct", p.ctStruct || "√", [["√", "√ 점검"], ["생략", "생략 (해당 연도 타법 안전점검·진단 실시)"]])) +
+      fld("구조안전 (계약서)", selc("p", p.id, "ctStruct", ctOf(p), [["√", "√ 점검"], ["생략", "생략 (구조안전 제외)"]])) +
       fldd("20년 경과 최초 정기점검", '<span class="chk2"><label><input type="checkbox" data-pf="firstCheck"' + (p.firstCheck ? " checked" : "") + '> 최초 정기점검' + (k.a && K && K.years != null ? " (경과 " + K.years + "년" + (K.years < 20 ? " · 20년 미만이라 해당없음" : "") + ")" : "") + "</label></span>") +
       fldd("선택 업무 (계약서 7.선택)", '<span class="chk2"><label><input type="checkbox" data-pf="optWork"' + (p.optWork ? " checked" : "") + '> 공작물 점검</label><label><input type="checkbox" data-pf="optDraw"' + (p.optDraw ? " checked" : "") + '> 현황 도서 작성</label><label><input type="checkbox" data-pf="optFinish"' + (p.optFinish ? " checked" : "") + '> 마감재 해체 및 복구</label></span>', "wide") + "</div>" +
       '<div class="dgrid">' + [["견적서 (갑지 + 산출서)", "quote-xlsx", "엑셀", "quote-pdf"], ["계약서", "ct-hwp", "한글", "ct-pdf"]].map(function (x) {
@@ -1701,7 +1702,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       E.edit(31, "3. 층      수 : " + (p.floors || ""));
       E.edit(35, "4. 연  면  적 : " + (num(p.area) != null ? areaTxt(num(p.area)) : "") + " m²   5. 용   도 : " + (p.useLabel || ""));
       E.edit(39, "6. 계약  기간 : " + (kdate(v.start, true) || "    년   월   일") + "부터 ∼ " + (kdate(v.end, true) || "    년   월   일") + "까지");
-      E.edit(113, p.ctStruct || "√"); E.edit(127, ck(v.first20)); E.edit(137, ck(p.flatAdd));
+      E.edit(113, ctOf(p)); E.edit(127, ck(v.first20)); E.edit(137, ck(p.flatAdd));
       E.edit(266, ck(p.optWork)); E.edit(281, ck(p.optDraw)); E.edit(296, ck(p.optFinish));
       E.edit(303, "8. 계약  금액 : " + (v.a.total != null ? "일금 " + koAmt(v.a.total) + "원 정 (₩ " + won(v.a.total) + "): 부가세포함       " : "(금액 미정)"));
       if (cp.bank) E.edit(307, "9. 계좌  번호 : " + cp.bank + (cp.acct ? ", " + cp.acct : "") + " ");
@@ -1772,7 +1773,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (a === "open") { if (S.view === "detail" && S.sel && S.sel !== id) dropBlank(S.sel); S.sel = id; S.dtab = "a"; openP(id); S.back = b.dataset.back || S.view; S.view = "detail"; S.confirmDel = null; render(); return window.scrollTo(0, 0); }
     if (a === "back") { dropBlank(S.sel); return go(S.back || "board"); }
     if (a === "newp") {
-      var ex = list("p").filter(isBlankP)[0], nid = ex ? ex.id : await create("p", { name: "", client: "", site: "", bld: "", ikind: "정기", useCoef: "1", ageOv: "", ctStruct: "√", requestedAt: today(), memo: "" });
+      var ex = list("p").filter(isBlankP)[0], nid = ex ? ex.id : await create("p", { name: "", client: "", site: "", bld: "", ikind: "정기", useCoef: "1", ageOv: "", ctStruct: "", requestedAt: today(), memo: "" });
       S.sel = nid; S.dtab = "a"; openP(nid); S.back = S.view === "detail" ? S.back : S.view; S.view = "detail"; render(); window.scrollTo(0, 0); var f = $("#" + idf("p", nid, "name")); if (f) f.focus(); if (ex) toast("이미 만들어 둔 빈 용역을 열었습니다."); return;
     }
     if (a === "delp") { S.confirmDel = "p" + id; return render(); }
@@ -1846,7 +1847,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
         if (fm.length && !String(q0.B_EXLAW || "").trim()) px.B_EXLAW = "시설물안전법 (FMS 등록 " + fm.map(function (f) { return f.cd; }).join(", ") + ")";
         if (lc && !String(q0.B_EXPERIOD || "").trim()) px.B_EXPERIOD = ymdDot(lc.start) + "~" + ymdDot(lc.end || lc.start); 
         var iy = (/^\d{4}/.test(ap.inspectDate || "") ? ap.inspectDate : today()).slice(0, 4), ly = (S.bldRes.safety.chk || []).filter(function (c) { return /FMS/i.test(c.se) && String(c.start || "").replace(/\D/g, "").slice(0, 4) === iy; })[0];
-        if (ly && ap.ctStruct !== "생략") { pt2.ctStruct = "생략"; sMsg = " · " + iy + "년 FMS 안전점검(" + ymdDot(ly.start) + ") 확인 → 계약서 구조안전 「생략」"; } }
+        if (ly) { pt2.ctStruct = "생략"; sMsg = " · " + iy + "년 FMS 안전점검(" + ymdDot(ly.start) + ") 확인 → 계약서 구조안전 「생략」"; } }
       var rw0 = (S.bldRes.items[S.bldRes.sel || 0] || {}).raw || {}; if ("indrAutoUtcnt" in rw0 || "indrMechUtcnt" in rw0) pt2.park = { auto: (Number(rw0.indrAutoUtcnt) || 0) + (Number(rw0.oudrAutoUtcnt) || 0), mech: (Number(rw0.indrMechUtcnt) || 0) + (Number(rw0.oudrMechUtcnt) || 0) };
       var exP = estApply(Object.assign({}, ap, pt2, { pre: Object.assign({}, pre(ap), px) })); Object.keys(exP).forEach(function (k) { px[k] = exP[k]; });   /* 법정 대상 추정: 모름 칸만 */
       if (Object.keys(px).length) pt2.pre = px;
@@ -1856,6 +1857,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
         if (C2.after20) { pt2.firstCheck = ""; pt2.structAdd = ""; msg = "20년 경과(" + C2.y20 + ") 후 정기점검 이력 있음(" + C2.after20.s + " " + C2.after20.co + ") → 최초 아님, 구조안전 체크 안 함"; }
         else { pt2.firstCheck = "1"; pt2.structAdd = "1"; msg = "20년 경과(" + C2.y20 + ") 후 정기점검 이력 없음 → 최초 정기점검으로 보고 구조안전 자동 체크 (종전 점검 여부는 구청 자료로 확인)"; } }
       else if (y2 != null) { pt2.structAdd = ap.firstCheck ? "1" : ""; if (!ap.firstCheck) msg = "사용승인 " + y2 + "년 경과 · 20년 이후 첫 정기점검이면 「최초 정기점검」을 체크하세요 (구조안전 자동 체크)"; }
+      if ("structAdd" in pt2 && pt2.ctStruct !== "생략") pt2.ctStruct = pt2.structAdd ? "√" : "생략";   /* 계약서 구조안전 = 추가옵션과 같이 */
       edit("p", S.sel, pt2, 0); S.bldRes = null; toast(msg + sMsg); return render(); }
     if (a === "addc") { var pp = get("p", S.sel); await create("c", { name: pp.client, rep: "", bizNo: "", address: "", tel: "", fax: "", email: "", contact: pp.contact || "", memo: "" }); toast("거래처 목록에 추가했습니다. 거래처 메뉴에서 대표자·사업자번호를 입력하세요."); return render(); }
     if (a === "sup-add") { var sid = "s" + Date.now().toString(36); edit("p", S.sel, setPath({}, "sup." + sid, { reqAt: today(), via: "전화", content: "", dueAt: "", doneAt: "", memo: "" }), 0); return render(); }
@@ -1911,7 +1913,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (t.dataset.s) { S[t.dataset.s] = t.type === "checkbox" ? t.checked : t.value; S.page = 1; return render(); }
     if (t.dataset.pf) {
       var pf = setPath({}, t.dataset.pf, t.checked ? "1" : "");
-      if (t.dataset.pf === "firstCheck") { var yy = yearsOf(get("p", S.sel)); pf.structAdd = t.checked && yy != null && yy >= 20 ? "1" : ""; }   /* 구조강화점검: 사용승인 20년 이후 최초 정기점검 */
+      if (t.dataset.pf === "firstCheck") { var yy = yearsOf(get("p", S.sel)); pf.structAdd = t.checked && yy != null && yy >= 20 ? "1" : ""; }
+      if ("structAdd" in pf) pf.ctStruct = pf.structAdd ? "√" : "생략";   /* 계약서 구조안전 칸 동기화 */   /* 구조강화점검: 사용승인 20년 이후 최초 정기점검 */
       edit("p", S.sel, pf, 0); return render();
     }
     if (t.dataset.ck) { edit("p", S.sel, setPath({}, "ck." + t.dataset.ck + ".i" + t.dataset.i, t.checked ? "1" : ""), 0); return render(); }
