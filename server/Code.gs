@@ -434,3 +434,14 @@ function testApt() {
   if (!code) { Logger.log('단지코드를 못 찾음'); return; }
   ['getAphusBassInfoV6', 'getAphusDtlInfoV6'].forEach(function (op) { Logger.log(op + ' (' + code + ') → ' + raw('https://apis.data.go.kr/1613000/AptBasisInfoServiceV6/' + op + '?serviceKey=' + k + '&kaptCode=' + code)); });
 }
+
+// 행정안전부 안전정보 통합공개 (1741000/FcltsSafetyInfoService2025) 확인용: 실행 → 로그 전달 (키 값은 찍지 않음)
+function testSafety() {
+  const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(), k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key), B = 'https://apis.data.go.kr/1741000/FcltsSafetyInfoService2025/';
+  const raw = function (u) { let t = ''; try { t = UrlFetchApp.fetch(u, { muteHttpExceptions: true }).getContentText(); } catch (e) { t = '연결 실패 ' + e; } return t.replace(/\s+/g, ' ').slice(0, 900); };
+  const tries = [['이름만', '&fclts_nm=' + encodeURIComponent('천왕센타프라자')], ['이름+시군구', '&fclts_nm=' + encodeURIComponent('천왕센타프라자') + '&ldong_addr_mgpl_sggu_cd=11530'], ['짧은 이름', '&fclts_nm=' + encodeURIComponent('센타프라자')]];
+  let cd = '';
+  tries.forEach(function (t) { const x = raw(B + 'getFcltsInfoSearch_4?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=10' + t[1]); Logger.log('시설물 기본정보 (' + t[0] + ') → ' + x); if (!cd) { const m = x.match(/"fclts_cd"\s*:\s*"([^"]+)"|"FCLTS_CD"\s*:\s*"([^"]+)"|"fcltsCd"\s*:\s*"([^"]+)"/); if (m) cd = m[1] || m[2] || m[3]; } });
+  if (!cd) { Logger.log('시설물 key를 못 찾음 → 위 응답 항목 이름 확인 필요'); return; }
+  ['getBuildSafetyInfoSearch_4', 'getFmsfcltySafetyInfoSearch_4'].forEach(function (op) { Logger.log(op + ' (' + cd + ') → ' + raw(B + op + '?serviceKey=' + k + '&resultType=json&fclts_cd=' + encodeURIComponent(cd))); });
+}
