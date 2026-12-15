@@ -438,10 +438,15 @@ function testApt() {
 // 행정안전부 안전정보 통합공개 (1741000/FcltsSafetyInfoService2025) 확인용: 실행 → 로그 전달 (키 값은 찍지 않음)
 function testSafety() {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(), k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key), B = 'https://apis.data.go.kr/1741000/FcltsSafetyInfoService2025/';
-  const raw = function (u) { let t = ''; try { t = UrlFetchApp.fetch(u, { muteHttpExceptions: true }).getContentText(); } catch (e) { t = '연결 실패 ' + e; } return t.replace(/\s+/g, ' ').slice(0, 900); };
-  // 점검 응답 형식 확인용: 상가·다중이용·기계식주차 등 유형별로 하나씩
-  const x = raw(B + 'getFcltsInfoSearch_4?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=30&fclts_nm=' + encodeURIComponent('프라자'));
-  Logger.log('시설물 기본정보 (프라자) → ' + x.slice(0, 400));
-  const seen = {}, picks = []; (x.match(/\{[^{}]*"fcltyCd"[^{}]*\}/g) || []).forEach(function (o) { const se = (o.match(/"seCd":"([^"]*)"/) || [])[1], cd = (o.match(/"fcltyCd":"([^"]*)"/) || [])[1]; if (cd && !seen[se] && picks.length < 3) { seen[se] = 1; picks.push([se, cd]); } });
-  picks.forEach(function (pc) { ['getBuildSafetyInfoSearch_4', 'getFmsfcltySafetyInfoSearch_4'].forEach(function (op) { Logger.log(pc[0] + ' ' + pc[1] + ' · ' + op + ' → ' + raw(B + op + '?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=5&fclts_cd=' + encodeURIComponent(pc[1]))); }); });
+  const raw = function (u) { let t = ''; try { t = UrlFetchApp.fetch(u, { muteHttpExceptions: true }).getContentText(); } catch (e) { t = '연결 실패 ' + e; } return t.replace(/\s+/g, ' '); };
+  // 유형(seCd) 분포 확인 → 건축물·FMS·시설물 유형만 골라 점검 응답 확인
+  const types = {}, picks = [];
+  ['빌딩', '타워', '아파트', '센터', '청사'].forEach(function (nm) {
+    const x = raw(B + 'getFcltsInfoSearch_4?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=100&fclts_nm=' + encodeURIComponent(nm));
+    (x.match(/\{[^{}]*"fcltyCd"[^{}]*\}/g) || []).forEach(function (o) { const se = (o.match(/"seCd":"([^"]*)"/) || [])[1] || '', cd = (o.match(/"fcltyCd":"([^"]*)"/) || [])[1], fn = (o.match(/"fcltyNm":"([^"]*)"/) || [])[1];
+      types[se] = (types[se] || 0) + 1; if (cd && /건축|FMS|시설물|공동주택|아파트/.test(se) && picks.length < 4 && !picks.some(function (p) { return p[0] === se; })) picks.push([se, cd, fn]); });
+  });
+  Logger.log('시설 유형 분포: ' + JSON.stringify(types));
+  if (!picks.length) { Logger.log('건축물·FMS 유형 시설을 못 찾음'); return; }
+  picks.forEach(function (pc) { ['getBuildSafetyInfoSearch_4', 'getFmsfcltySafetyInfoSearch_4'].forEach(function (op) { Logger.log(pc[0] + ' ' + pc[2] + ' (' + pc[1] + ') · ' + op + ' → ' + raw(B + op + '?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=5&fclts_cd=' + encodeURIComponent(pc[1])).slice(0, 700)); }); });
 }
