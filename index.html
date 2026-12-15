@@ -1112,7 +1112,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function landHTML(p) { return roadSideHTML(p) + roadPlanHTML(p) + atchHTML(p); }
   function roadPlanHTML(p) {   /* 토지이용계획: 도시계획도로(폭 범위) 접함·저촉 */
     var R = (p.landUse || []).filter(function (x) { return /[광대중소]로\s*\d\s*류|광로|도로/.test(x.nm); }); if (!R.length) return "";
-    return '<p class="note wide est">토지이용계획 도시계획도로: ' + R.map(function (x) { return "<b>" + esc(x.nm) + "</b>" + (x.c ? " (" + esc(x.c) + ")" : ""); }).join(", ") + " — 대지 전면도로 폭의 법정 범위</p>";
+    return '<p class="note wide est">토지이용계획 도시계획도로: ' + R.map(function (x) { return "<b>" + esc(x.nm) + "</b>" + (x.c ? " (" + esc(x.c) + ")" : ""); }).join(", ") + (R.some(function (x) { return /폭/.test(x.nm); }) ? " — 대지 전면도로 폭의 법정 범위" : " — 도로 등급·폭 범위 지정 없음 (배치도·지적도로 확인)") + "</p>";
   }
   function atchHTML(p) {   /* 부속지번 도로접면 */
     var A = (p.atch || []).filter(function (a) { return a.jibun; }); if (!A.length) return "";
