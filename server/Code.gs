@@ -455,6 +455,10 @@ function bldInfoCore_(pk) {
         atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '', area: li.data ? li.data.area : 0 }); });
       const en = isApt && Number((i0.raw || {}).hhldCnt) < 200 ? { data: null, msg: '' } : energy_(q, plat);   // 200세대 미만 공동주택은 제공 대상 아님
       const cr = cadRoads_([pnuOf_(q, plat)].concat(atchPnus));   // 지적도 기준 도로 면
+      const la = cr.lotArea || {};   // 토지특성 면적이 빠진 필지는 지적도 계산 면적으로 (표시: 지적도 계산)
+      atch.forEach(function (a, i) { if (!Number(a.area) && la[atchPnus[i]]) { a.area = la[atchPnus[i]]; a.areaSrc = 'cad'; } });
+      if (land.data && !Number(land.data.area) && la[pnuOf_(q, plat)]) { land.data.area = la[pnuOf_(q, plat)]; land.data.areaSrc = 'cad'; }
+      if (!land.data && la[pnuOf_(q, plat)]) land = { data: { area: la[pnuOf_(q, plat)], areaSrc: 'cad', road: '', jimok: '' }, msg: land.msg };
       return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, apt: ap.data, blcm: bh.rows, draw: bd.rows, safety: sf.data, cad: cr.data, energy: en.data, 
         warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : '', bh.msg ? '생애이력: ' + bh.msg : '', bd.msg ? '도면: ' + bd.msg : '', sf.msg ? '안전정보: ' + sf.msg : '', cr.msg || '', en.msg ? '건물에너지: ' + en.msg : ''].filter(String) };
     }
@@ -520,9 +524,12 @@ function inRings_(p, rings) {   // 짝홀 규칙 (구멍 포함)
 function cadRoads_(pnus) {
   const key = String(P.getProperty('VWORLD_KEY') || '').trim(); if (!key) return { data: null, msg: '' };
   const site = [], sitePolys = []; let bb = [1e12, 1e12, -1e12, -1e12], err = '';
+  const lotArea = {};
   pnus.forEach(function (pn) { const r = vwData_('LP_PA_CBND_BUBUN', '&attrFilter=' + encodeURIComponent('pnu:=:' + pn)); if (r.err) { err = r.err; return; }
-    const f = r.feats[0]; if (!f) return; polysOf_(f.geometry).forEach(function (poly) { sitePolys.push(poly); poly.forEach(function (ring) { site.push(ring); ring.forEach(function (c) { bb = [Math.min(bb[0], c[0]), Math.min(bb[1], c[1]), Math.max(bb[2], c[0]), Math.max(bb[3], c[1])]; }); }); }); });
-  if (!site.length) return { data: null, msg: err ? '지적도: ' + err : '' };
+    const f = r.feats[0]; if (!f) return;
+    lotArea[pn] = Math.round(polysOf_(f.geometry).reduce(function (t, poly) { return t + poly.reduce(function (u, ring, ri) { let a2 = 0; for (let i = 0; i < ring.length - 1; i++) a2 += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1]; return u + (ri ? -1 : 1) * Math.abs(a2) / 2; }, 0); }, 0) * 10) / 10;   // 지적도 경계로 계산한 면적
+    polysOf_(f.geometry).forEach(function (poly) { sitePolys.push(poly); poly.forEach(function (ring) { site.push(ring); ring.forEach(function (c) { bb = [Math.min(bb[0], c[0]), Math.min(bb[1], c[1]), Math.max(bb[2], c[0]), Math.max(bb[3], c[1])]; }); }); }); });
+  if (!site.length) return { data: null, msg: err ? '지적도: ' + err : '', lotArea: lotArea };
   const nb = vwData_('LP_PA_CBND_BUBUN', '&geomFilter=' + encodeURIComponent('BOX(' + (bb[0] - 60) + ',' + (bb[1] - 60) + ',' + (bb[2] + 60) + ',' + (bb[3] + 60) + ')'));
   if (nb.err) return { data: null, msg: '지적도: ' + nb.err };
   const inSite = function (p) { return sitePolys.some(function (poly) { return inRings_(p, poly); }); };
@@ -545,7 +552,7 @@ function cadRoads_(pnus) {
     groups.filter(function (g) { return g.len >= 2; }).forEach(function (g) { g.ws.sort(function (x, y) { return x - y; }); faces.push({ road: String(f.properties.jibun || '').replace(/\s+/g, ' ').trim(), len: Math.round(g.len * 10) / 10, width: Math.round(g.ws[Math.floor(g.ws.length / 2)] * 10) / 10 }); });
   });
   faces.sort(function (a, b) { return b.width - a.width || b.len - a.len; });
-  return { data: faces, msg: '' };
+  return { data: faces, msg: '', lotArea: lotArea };
 }
 function testCad() {
   const pnus = ['1153011100102770009', '1153011100102770010', '1153011100102770011'];   // 본번 + 부속지번
