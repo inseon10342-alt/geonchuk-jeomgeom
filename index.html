@@ -814,9 +814,14 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
 
   /* ---- 진행현황 ---- */
   var SG = [["quote", "견적·계약", "#0A8A63"], ["prep", "착수 준비", "#7A5AF8"], ["report", "점검·보고서", "#F79009"], ["close", "제출·마무리", "#0E9384"], ["done", "완료", "#667085"]];
+  function fieldBadge(p) {   /* 진행현황 카드: 현장앱 진행 (마지막으로 불러온 값) */
+    var F = p.field; if (!F || !F.bid) return "";
+    var t = F.done ? "현장 완료" : F.state === "applied" ? "현장 " + (F.pct != null ? F.pct + "%" : "적용됨") : F.state === "pending" ? "현장 적용 전" : "현장 연결";
+    return '<span class="pa" style="color:' + (F.done ? "#0E9384" : "#7A5AF8") + '">▸ ' + esc(t) + (F.photos ? " · 사진 " + F.photos : "") + "</span>";
+  }
   function cardHTML(p, k) {
     return '<button type="button" class="pc" data-act="open" data-id="' + p.id + '" data-back="board"><span class="pn">' + (esc(p.name) || "용역명 없음") + '</span><span class="pm">' + (esc(p.client) || "관리주체 미입력") + (p.area ? " · " + areaTxt(num(p.area)) + "㎡" : "") +
-      (k.a.total != null ? " · " + won(k.a.total) + "원" : "") + '</span><span class="pa">' + esc(k.next) + '</span><span class="chips">' + chipsHTML(k.chips) + "</span></button>";
+      (k.a.total != null ? " · " + won(k.a.total) + "원" : "") + '</span><span class="pa">' + esc(k.next) + '</span>' + fieldBadge(p) + '<span class="chips">' + chipsHTML(k.chips) + "</span></button>";
   }
   function monthly(c) {
     var now = new Date(), out = [];
@@ -845,7 +850,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (!ps.length) return emptyHTML(["등록된 용역이 없습니다", "건축물관리점검 의뢰를 받으면 용역을 등록하세요. 견적부터 보고서 제출·생애이력 입력까지 단계별로 관리하고, 점검을 마친 날부터 30일 보고기한과 입금 여부를 알려드립니다."]);
     var c = cfg(), mo = monthly(c), od = ps.filter(function (x) { return x.k.soon; }).length, wait = ps.filter(function (x) { return x.k.unpaid > 0; }), waitAmt = wait.reduce(function (a, x) { return a + x.k.unpaid; }, 0);
     var noData = ps.filter(function (x) { return x.p.contractedAt && !x.p.dataAt && !x.k.done; }).length, noLife = ps.filter(function (x) { return x.p.submitAt && !x.p.lifeAt; }).length;
-    var h = '<div class="bar"><button type="button" class="btn pri" data-act="newp">새 용역 등록</button><a class="btn" href="' + CALC_URL + '" target="_blank" rel="noopener">건축사회 대가기준 계산기</a><span class="sp"></span><label class="note"><input type="checkbox" data-s="showDone"' + (S.showDone ? " checked" : "") + '> 완료 건 모두 보기</label></div>' +
+    var h = '<div class="bar"><button type="button" class="btn pri" data-act="newp">새 용역 등록</button><a class="btn" href="' + CALC_URL + '" target="_blank" rel="noopener">건축사회 대가기준 계산기</a>' + (fcfg().url ? '<button type="button" class="btn" data-act="field-all"' + (S.pfBusy ? " disabled" : "") + ">" + (S.pfBusy ? "현장 진행 불러오는 중…" : "현장 진행 불러오기") + "</button>" : "") + '<span class="sp"></span><label class="note"><input type="checkbox" data-s="showDone"' + (S.showDone ? " checked" : "") + '> 완료 건 모두 보기</label></div>' +
       '<div class="tiles">' +
       '<div class="tile' + (od ? " bad" : "") + '">' + sparkSVG(mo.map(function (x) { return x.n; }), od ? "#D92D20" : "#0A8A63") + '<div class="l">보고기한 7일 이내·초과</div><div class="v">' + od + '건</div><div class="s">점검을 마친 날부터 ' + c.dueDays + '일 이내 보고</div></div>' +
       '<div class="tile">' + sparkSVG(mo.map(function (x) { return x.amt; }), "#F79009") + '<div class="l">입금 대기 (계약 후)</div><div class="v">' + wait.length + '건</div><div class="s">' + won(waitAmt) + '원</div></div>' +
@@ -1769,6 +1774,12 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       catch (er) { S.bldRes = { id: S.sel, err: er.message || "불러오지 못했습니다." }; }
       S.bldBusy = false; return render();
     }
+    if (a === "field-all") {   /* 답변서 6장: listBuildings 한 번으로 연결된 계약 전체의 진행률 */
+      var lj; try { S.pfBusy = true; render(); lj = await fcall({ action: "listBuildings" }); } catch (er) { S.pfBusy = false; toast(er.message || "현장앱 연결 실패"); return render(); } S.pfBusy = false;
+      if (!lj.ok) { toast(lj.error || "현장앱 오류"); return render(); }
+      var nUp = 0; (lj.buildings || []).forEach(function (bd) { if (!bd.contractId) return; var cp = get("p", bd.contractId); if (!cp) return; if (bd.archived && cp.bid && cp.bid !== bd.bid) return;
+        edit("p", cp.id, { bid: bd.bid, field: Object.assign({}, fsum(bd), { warn: (cp.field || {}).warn }) }, 0); nUp++; });
+      toast("현장앱 건물 " + (lj.buildings || []).length + "개 중 계약과 연결된 " + nUp + "건의 진행을 불러왔습니다."); return render(); }
     if (a === "pf-send") return pfSend();
     if (a === "pf-status") return pfStatus();
     if (a === "pf-link") { S.pfCand = null; return pfSend({ mode: "update", bid: b.dataset.v }); }
