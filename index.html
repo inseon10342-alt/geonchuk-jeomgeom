@@ -1186,6 +1186,19 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     return { list: L, last: L[0] || null, next: L[0] ? addYears(L[0].s, 3) : "", y20: y20, after20: after.length ? after[after.length - 1] : null, loaded: Array.isArray(p.chkHist) };
   }
   /* ---- 현장점검앱 prefill JSON (연동 안내 5장) ---- */
+  function refOf(p) {   /* 현장앱 참고자료 (통합도구 키가 없는 대장·API 자료) — 값 있는 것만 */
+    var r = {}, put = function (k, v) { if (v == null) return; if (Array.isArray(v) && !v.length) return; r[k] = v; };
+    put("chkHist", (p.chkHist || []).map(function (h) { return { start: ymd(h.start), approve: ymd(h.submit), co: h.co }; }));
+    put("blcmHist", p.blcm); put("permits", null);
+    put("elevators", Array.isArray(p.elev) ? p.elev.map(function (e) { return { ho: e.ho, no: e.no, kind: e.kind, cap: e.cap, section: e.sect, status: e.stts, validFrom: e.from, validTo: e.to, lastInspect: e.last, lastResult: e.result }; }) : null);
+    put("parking", p.park || null); put("apartment", p.apt || null);
+    put("roadSide", p.land ? { grade: p.land.road, jimok: p.land.jimok, area: p.land.area, year: p.land.year } : null);
+    put("cityPlanRoads", (p.landUse || []).filter(function (x) { return /[광대중소]로\s*\d\s*류|광로|도로/.test(x.nm); }));
+    put("cadastralRoads", p.cad); put("subLots", p.atch); put("drawings", p.draw);
+    put("safety", p.safety && p.safety.facs.length ? p.safety : null);
+    var E = estOf(p); put("legalEstimates", Object.keys(E.yn).length || E.law ? { yn: E.yn, otherLaw: E.law } : null);
+    return Object.keys(r).length ? r : null;
+  }
   function prefillName(p) { var b = String(p.bld || "").trim(); if (b) return b; return String(p.name || "").replace(/\s*건축물\s*관리\s*점검\s*용역\s*$/, "").replace(/\(.*\)$/, "").trim() || String(p.site || "").trim(); }
   function prefillJSON(p) {
     var q = pre(p), inp = {}, NUM = {};
@@ -1196,7 +1209,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       "B_LANDAREA", "B_ROOFAREA", "B_OPENAREA", "B_ROADW", "B_ROADL", "B_ROADW2", "B_ROADL2", "B_ROADW3", "B_ROADL3", "B_ROADW4", "B_ROADL4", "B_EXLAW", "B_EXPERIOD", "B_HGT_FIELD"].forEach(function (k) { put(k, q[k]); });
     put("BASE_SEL", q.BASE_SEL || "사용승인일"); if ((q.BASE_SEL || "") === "직접입력") put("BASE_MANUAL", q.BASE_MANUAL);
     PRE_YN.forEach(function (a) { put(a[0], q[a[0]]); });
-    return { action: "prefill", token: "<로그인 토큰>", contractId: p.id, mode: p.bid ? "update" : "new", bid: p.bid || "", inspect: { round: String(p.round || ""), inspectDate: p.inspectDate || "", manager: p.manager || "" }, input: inp, prev: null };
+    return { action: "prefill", token: "<로그인 토큰>", contractId: p.id, mode: p.bid ? "update" : "new", bid: p.bid || "", inspect: { round: String(p.round || ""), inspectDate: p.inspectDate || "", manager: p.manager || "" }, input: inp, prev: null, ref: refOf(p) };
   }
   function linkHTML(p) {
     var I = function (f, v, o) { return inp("p", p.id, f, v, o); }, js = JSON.stringify(prefillJSON(p), null, 2), n = Object.keys(prefillJSON(p).input).length;
