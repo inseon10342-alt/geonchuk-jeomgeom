@@ -359,6 +359,28 @@ function testBlcm() {   // 실행 → 로그 전달 (키 값은 찍지 않음)
   const d = blcmDraw_('10181100203100');
   Logger.log('생애이력 도면목록 → ' + (d.msg ? '실패: ' + d.msg : d.rows ? d.rows.length + '건: ' + JSON.stringify(d.rows.slice(0, 10)) : '키 없음'));
 }
+// 국가안전정보 통합공개: 건물명으로 시설 찾기 → 지번이 같은 시설만 → FMS(시설물안전법)·건축물 점검 이력
+function safetyInfo_(q, plat, names) {
+  const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim(); if (!key) return { data: null, msg: '' };
+  const k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key), B = 'https://apis.data.go.kr/1741000/FcltsSafetyInfoService2025/';
+  const dong = (String(plat || '').trim().split(/\s+/).filter(function (w) { return /[동리가로]$/.test(w) && !/\d/.test(w); })[0]) || '';
+  const jb = Number(q.bun) + (Number(q.ji) ? '-' + Number(q.ji) : ''), re = new RegExp((dong ? dong + '\\s+' : '') + jb.replace('-', '\\-') + '(\\s|번지|$|,)');
+  const facs = [], seen = {}; let lastMsg = '';
+  names.filter(function (n, i, a) { return n && a.indexOf(n) === i; }).forEach(function (nm) {
+    const r = bldFetch_(B + 'getFcltsInfoSearch_4?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=100&fclts_nm=' + encodeURIComponent(nm));
+    if (r.msg) { lastMsg = r.msg; return; }
+    r.items.forEach(function (x) { const cd = String(x.fcltyCd || ''); if (cd && !seen[cd] && re.test(String(x.lnmadr || ''))) { seen[cd] = 1; facs.push({ se: String(x.seCd || ''), nm: String(x.fcltyNm || ''), cd: cd }); } });
+  });
+  if (!facs.length) return { data: lastMsg ? null : { facs: [], chk: [] }, msg: lastMsg };
+  const t = function (v) { return String(v == null ? '' : v).trim(); }, chk = [];
+  facs.slice(0, 4).forEach(function (f) {
+    const ops = /FMS/i.test(f.se) ? ['getFmsfcltySafetyInfoSearch_4'] : /건축물/.test(f.se) ? ['getBuildSafetyInfoSearch_4'] : [];
+    ops.forEach(function (op) { const r = bldFetch_(B + op + '?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=20&fclts_cd=' + encodeURIComponent(f.cd));
+      (r.items || []).forEach(function (x) { chk.push({ fac: f.cd, se: f.se, start: t(x.chck_start_ymd), end: t(x.chck_end_ymd), type: t(x.chck_dtls_type), inst: t(x.chck_inst_nm), grade: t(x.chck_rslt_safe_grad), opin: t(x.chck_fllw_managt).slice(0, 600) }); }); });
+  });
+  chk.sort(function (a, b) { return a.start < b.start ? 1 : -1; });
+  return { data: { facs: facs, chk: chk.slice(0, 10) }, msg: '' };
+}
 function bldInfoCore_(pk) {
   const key = String(P.getProperty('DATA_GO_KR_KEY') || '').trim();
   if (!key) return { ok: false, msg: '서버에 공공데이터 인증키가 없습니다. Apps Script 스크립트 속성에 DATA_GO_KR_KEY 를 넣어 주세요.' };
@@ -399,7 +421,8 @@ function bldInfoCore_(pk) {
         (pi.items || []).map(function (r) { return { day: day8(r), kind: '대수선', use: String(r.mainPurpsCdNm || '').trim(), name: String(r.bldNm || '').trim() }; })).filter(function (r) { return r.kind; });   // 허가일 없는 건도 '허가일 없음'으로 남김
       const i0 = items[0] || {}, isApt = /공동주택|아파트|연립|다세대|기숙사/.test(i0.use + ' ' + i0.etc) || Number((i0.raw || {}).hhldCnt) > 0;
       const ap = isApt ? aptInfo_(q, bname || i0.name) : { data: null, msg: '' };   // 공동주택일 때만
-      const bh = blcmHist_(i0.pk), bd = blcmDraw_(i0.pk);   // 생애이력 점검이력(다음 점검기간·종합의견)
+      const bh = blcmHist_(i0.pk), bd = blcmDraw_(i0.pk);
+      const sf = safetyInfo_(q, i0.plat, [bname, i0.name].filter(function (n) { return n && !/^\S*[동리가로]\s*\d+(-\d+)?$/.test(n); }));   // 국가안전정보 통합공개(FMS)   // 생애이력 점검이력(다음 점검기간·종합의견)
       const ev = elevList_(items[0] ? items[0].plat : '', bname || (items[0] ? items[0].name : ''));   // 승강기 목록(공단)
       const land = landInfo_(q, plat);   // 브이월드 토지특성(도로접면 등) · 키 없으면 null
       const lu = landUse_(pnuOf_(q, plat));   // 토지이용계획(도시계획도로 폭)
@@ -410,8 +433,8 @@ function bldInfoCore_(pk) {
         const sg = String(a.atchSigunguCd || q.sigunguCd).trim(), bj = String(a.atchBjdongCd || q.bjdongCd).trim(), pg = String(a.atchPlatGbCd || '0').trim(), key = sg + bj + pg + b4 + j4; if (seenA[key]) return; seenA[key] = 1;
         const jb = (pg === '1' ? '산 ' : '') + Number(b4) + (Number(j4) ? '-' + Number(j4) : ''), li = land.data || land.msg ? landInfo_(q, plat, sg + bj + (pg === '1' ? '2' : '1') + b4 + j4) : { data: null };
         atch.push({ jibun: jb, road: li.data ? li.data.road : '', jimok: li.data ? li.data.jimok : '', area: li.data ? li.data.area : 0 }); });
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, apt: ap.data, blcm: bh.rows, draw: bd.rows, 
-        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : '', bh.msg ? '생애이력: ' + bh.msg : '', bd.msg ? '도면: ' + bd.msg : ''].filter(String) };
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, apt: ap.data, blcm: bh.rows, draw: bd.rows, safety: sf.data, 
+        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : '', bh.msg ? '생애이력: ' + bh.msg : '', bd.msg ? '도면: ' + bd.msg : '', sf.msg ? '안전정보: ' + sf.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };

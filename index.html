@@ -1102,6 +1102,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       law.push(AD ? (AD.yes ? "공동주택관리법 안전점검 (" + AD.text.replace("의무관리대상 추정: ", "의무관리대상: ") + ")" : "공동주택관리법: " + AD.text) : "공동주택관리법 안전점검 대상 여부 확인 (의무관리대상" + (hh ? ", " + hh + "세대" : "") + ")"); }
     else if (F >= 21 || A >= 50000) law.push("시설물안전법 제1종 (21층 이상 또는 연면적 5만㎡ 이상)");
     else if (A >= 30000 || multi) law.push("시설물안전법 제2종 (" + (A >= 30000 ? "연면적 3만㎡ 이상" : "다중이용 건축물") + ")");
+    var FM = ((p.safety || {}).facs || []).filter(function (f) { return /FMS/i.test(f.se); });
+    if (FM.length) { law = law.filter(function (l) { return !/^시설물안전법|^대장 기준/.test(l); }); law.unshift("시설물안전법 (FMS 등록 " + FM.map(function (f) { return f.cd; }).join(", ") + ")"); }
     var hasBase = H || F || A; if (hasBase && !law.length) law.push("대장 기준 시설물안전법 1·2종 아님 (3종 지정 여부는 구청 확인)");
     return { yn: o, law: law.join(" / ") };
   }
@@ -1134,6 +1136,15 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     return fldd("승강기 (승강기안전공단 등록)", '<div class="ro">' + head + "</div>" + (rows ? '<div class="tw" style="margin-top:6px"><table class="t"><thead><tr><th>호기</th><th>승강기번호</th><th>종류</th><th>인승·운행구간</th><th>검사 유효기간</th><th>최종검사</th><th>유지보수</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : ""), "wide");
   }
   function landHTML(p) { return roadSideHTML(p) + roadPlanHTML(p) + atchHTML(p) + areaCmpHTML(p) + drawHTML(p); }
+  function ymdDot(v) { v = String(v || ""); return /^\d{8}$/.test(v) ? v.slice(0, 4) + "." + v.slice(4, 6) + "." + v.slice(6, 8) : v; }
+  function safetyHTML(p, q) {   /* 국가안전정보 통합공개: FMS·건축물 점검 이력 */
+    var S2 = p.safety; if (!S2) return ""; if (!S2.facs.length) return '<p class="note wide">국가안전정보 통합공개: 이 지번으로 등록된 FMS·건축물 시설 없음</p>';
+    var C = S2.chk || [], last = C[0], per = last && last.start ? ymdDot(last.start) + "~" + ymdDot(last.end || last.start) : "";
+    return '<div class="wide" style="margin-top:6px"><p class="note est">국가안전정보 통합공개 등록: ' + S2.facs.map(function (f) { return esc(f.se) + " " + esc(f.nm) + " (" + esc(f.cd) + ")"; }).join(", ") +
+      (per && !String(q.B_EXPERIOD || "").trim() ? ' <button type="button" class="btn sm" data-act="experiod-put" data-v="' + esc(per) + '">최근 점검 기간을 기간 칸에 넣기</button>' : "") + "</p>" +
+      (C.length ? '<div class="tw"><table class="t"><thead><tr><th>점검 기간</th><th>구분</th><th>안전등급</th><th>점검 의견</th></tr></thead><tbody>' + C.map(function (c) {
+        return "<tr><td>" + esc(ymdDot(c.start) + (c.end ? " ~ " + ymdDot(c.end) : "")) + "</td><td>" + esc([c.se, c.type].filter(Boolean).join(" · ")) + "</td><td>" + esc(c.grade || "-") + '</td><td style="max-width:520px"><details><summary class="note">' + esc((c.opin || "-").slice(0, 60)) + (c.opin && c.opin.length > 60 ? "…" : "") + '</summary><div style="white-space:pre-wrap;font-size:12px">' + esc(c.opin || "") + "</div></details></td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="note">점검 이력 없음</p>') + "</div>";
+  }
   function drawHTML(p) {   /* 생애이력 시스템 도면 목록 */
     if (!Array.isArray(p.draw)) return ""; var D = p.draw; if (!D.length) return '<p class="note wide est">생애이력 시스템 도면: 등록된 도면 없음</p>';
     var by = {}; D.forEach(function (d) { var k = d.kind || "도면"; (by[k] = by[k] || []).push(d); });
@@ -1231,7 +1242,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       PRE_B.map(function (a) { return fld(a[1] + (a[2] ? ' <small class="note">' + a[2] + "</small>" : ""), I("pre." + a[0], q[a[0]], { t: a[3] })); }).join("") +
       fld("구조안전 (계약서와 같은 칸)", selc("p", p.id, "ctStruct", p.ctStruct || "√", [["√", "√ 점검"], ["생략", "생략 (해당 연도 타법 안전점검·진단 실시)"]]).replace('id="', 'id="pre-'), "wide") +
       fld("타법 안전점검 근거 (생략 시)", I("pre.B_EXLAW", q.B_EXLAW, { ph: "예: 시설물안전법 / 공동주택관리법 / 도시정비법" })) + fld("타법 안전점검 기간", I("pre.B_EXPERIOD", q.B_EXPERIOD, { ph: "예: 2026.04.16~2026.04.23" })) +
-      (EST.law ? '<p class="note wide est">타법 대상 추정 (대장 기준): ' + esc(EST.law) + (String(q.B_EXLAW || "").trim() || !/제1종|제2종|공동주택관리법 안전점검/.test(EST.law) ? "" : ' <button type="button" class="btn sm" data-act="exlaw-put">근거 칸에 넣기</button>') + "</p>" : "") +
+      safetyHTML(p, q) +
+      (EST.law ? '<p class="note wide est">' + (/FMS 등록/.test(EST.law) ? "타법 대상 (FMS 등록 확인): " : "타법 대상 추정 (대장 기준): ") + esc(EST.law) + (String(q.B_EXLAW || "").trim() || !/제1종|제2종|공동주택관리법 안전점검|FMS 등록/.test(EST.law) ? "" : ' <button type="button" class="btn sm" data-act="exlaw-put">근거 칸에 넣기</button>') + "</p>" : "") +
       (p.ctStruct === "생략" && !String(q.B_EXLAW || "").trim() ? '<p class="note wide" style="color:#B54708">※ 구조안전을 생략했는데 타법 안전점검 근거가 비어 있습니다. 해당 연도 결과보고서를 확인하세요.</p>' : "") + "</div></section>";
     h += '<section class="card o8"><h2>② 적용 기준일 <small>사전검토 판정에 쓰는 날짜</small></h2><div class="ff">' + fld("기준일 선택", selc("p", p.id, "pre.BASE_SEL", q.BASE_SEL || "사용승인일", PRE_BASE)) +
       (q.BASE_SEL === "직접입력" ? fld("직접입력 기준일", I("pre.BASE_MANUAL", q.BASE_MANUAL, { t: "date" })) : "") + fldd("적용 기준일", '<div class="ro">' + (bd ? esc(bd) : '<span class="ph">날짜 없음</span>') + "</div>") + "</div></section>";
@@ -1625,7 +1637,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       if (!pk) { toast("건축물대장 고유번호를 먼저 입력하세요."); return; }
       if (!window.API_URL || !window.GW || !GW.bldInfo) { toast("서버에 연결된 화면에서만 불러올 수 있습니다."); return; }
       S.bldBusy = true; render();
-      try { var rr = await GW.bldInfo(pk); S.bldRes = { id: S.sel, items: rr.items || [], jijigu: rr.jijigu || [], flr: rr.flr || [], hist: rr.hist, bname: rr.bname || "", road: rr.road || "", pms: rr.pms, hdcr: rr.hdcr, land: rr.land, landUse: rr.landUse, atch: rr.atch, elev: rr.elev, apt: rr.apt, blcm: rr.blcm, draw: rr.draw, warn: rr.warn || [], sel: Math.max(0, (rr.items || []).findIndex(function (x) { return /주/.test(x.main); })) }; if (!S.bldRes.items.length) S.bldRes.err = "표제부를 찾지 못했습니다."; else S.bldRes.items.forEach(function (it) { it.bname = S.bldRes.bname; }); }
+      try { var rr = await GW.bldInfo(pk); S.bldRes = { id: S.sel, items: rr.items || [], jijigu: rr.jijigu || [], flr: rr.flr || [], hist: rr.hist, bname: rr.bname || "", road: rr.road || "", pms: rr.pms, hdcr: rr.hdcr, land: rr.land, landUse: rr.landUse, atch: rr.atch, elev: rr.elev, apt: rr.apt, blcm: rr.blcm, draw: rr.draw, safety: rr.safety, warn: rr.warn || [], sel: Math.max(0, (rr.items || []).findIndex(function (x) { return /주/.test(x.main); })) }; if (!S.bldRes.items.length) S.bldRes.err = "표제부를 찾지 못했습니다."; else S.bldRes.items.forEach(function (it) { it.bname = S.bldRes.bname; }); }
       catch (er) { S.bldRes = { id: S.sel, err: er.message || "불러오지 못했습니다." }; }
       S.bldBusy = false; return render();
     }
@@ -1636,10 +1648,11 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       return;
     }
     if (a === "est-apply") { flushAll(); var ep = get("p", S.sel), ex = estApply(ep); if (!Object.keys(ex).length) { toast("「모름」인 칸 중 채울 항목이 없습니다."); return render(); } edit("p", S.sel, { pre: ex }, 0); toast(Object.keys(ex).length + "칸을 「예」로 넣었습니다 (법정 대상 추정)."); return render(); }
-    if (a === "exlaw-put") { flushAll(); var lp = get("p", S.sel), lw = estOf(lp).law; if (/제1종|제2종|공동주택관리법 안전점검/.test(lw)) edit("p", S.sel, { pre: { B_EXLAW: lw + " (추정)" } }, 0); return render(); }
+    if (a === "experiod-put") { flushAll(); edit("p", S.sel, { pre: { B_EXPERIOD: b.dataset.v } }, 0); return render(); }
+    if (a === "exlaw-put") { flushAll(); var lp = get("p", S.sel), lw = estOf(lp).law; if (/제1종|제2종|공동주택관리법 안전점검|FMS 등록/.test(lw)) edit("p", S.sel, { pre: { B_EXLAW: /FMS 등록/.test(lw) ? lw.split(" / ")[0] : lw + " (추정)" } }, 0); return render(); }
     if (a === "pre-reset") { S.confirmDel = "r" + S.sel; return render(); }
     if (a === "pre-reset-yes") { var rp = get("p", S.sel), clr = {}; Object.keys(rp.pre || {}).forEach(function (k) { clr[k] = ""; });   /* 저장된 사전입력 키(예전 키 포함)를 모두 빈 값으로 */
-      edit("p", S.sel, { pre: clr, chkHist: null, chkHistAt: "", hdcr: null, land: null, landUse: null, atch: null, park: null, elev: null, apt: null, blcm: null, draw: null }, 0); S.confirmDel = null; S.bldRes = null; toast("사전정보를 비웠습니다. 대장 불러오기로 다시 채울 수 있습니다."); return render(); }
+      edit("p", S.sel, { pre: clr, chkHist: null, chkHistAt: "", hdcr: null, land: null, landUse: null, atch: null, park: null, elev: null, apt: null, blcm: null, draw: null, safety: null }, 0); S.confirmDel = null; S.bldRes = null; toast("사전정보를 비웠습니다. 대장 불러오기로 다시 채울 수 있습니다."); return render(); }
     if (a === "bld-sel") { if (S.bldRes) S.bldRes.sel = +b.dataset.i; return render(); }
     if (a === "bld-close") { S.bldRes = null; return render(); }
     if (a === "bld-apply") { var ap = get("p", S.sel); if (!S.bldRes || !S.bldRes.items) return; var pt2 = bldPatch(S.bldRes.items[S.bldRes.sel || 0], ap), y2 = yearsOf(Object.assign({}, ap, pt2)), msg = "대장 값을 입력했습니다. 용역비가 다시 계산됩니다.";
@@ -1653,6 +1666,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       if (S.bldRes.apt) pt2.apt = S.bldRes.apt;
       if (Array.isArray(S.bldRes.blcm)) pt2.blcm = S.bldRes.blcm;
       if (Array.isArray(S.bldRes.draw)) pt2.draw = S.bldRes.draw;
+      if (S.bldRes.safety) pt2.safety = S.bldRes.safety;
       var rw0 = (S.bldRes.items[S.bldRes.sel || 0] || {}).raw || {}; if ("indrAutoUtcnt" in rw0 || "indrMechUtcnt" in rw0) pt2.park = { auto: (Number(rw0.indrAutoUtcnt) || 0) + (Number(rw0.oudrAutoUtcnt) || 0), mech: (Number(rw0.indrMechUtcnt) || 0) + (Number(rw0.oudrMechUtcnt) || 0) };
       var exP = estApply(Object.assign({}, ap, pt2, { pre: Object.assign({}, pre(ap), px) })); Object.keys(exP).forEach(function (k) { px[k] = exP[k]; });   /* 법정 대상 추정: 모름 칸만 */
       if (Object.keys(px).length) pt2.pre = px;
