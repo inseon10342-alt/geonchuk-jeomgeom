@@ -1044,7 +1044,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     ["B_HGT_FIELD", "건축물 높이 (m)", "대장 값 · 대장에 없으면 현장 실측", "num"]];
   var PRE_YN = [["C_INT", "지능형건축물 인증"], ["C_GREEN", "녹색건축 인증"], ["C_EFF", "에너지효율등급 인증"], ["C_ZEB", "제로에너지건축물 인증"], ["F_ROOFG", "옥상조경"], ["F_OPEN", "공개공지"],
     ["F_TANK", "저수조(고가수조)"], ["F_PUMPW", "급수펌프"], ["F_PUMPD", "배수펌프"], ["F_COOL", "공용 냉방설비"], ["F_HEAT", "공용 난방설비"], ["F_VENT", "기계환기설비"], ["F_LIGHT", "피뢰설비"], ["F_TV", "방송 공동수신설비"],
-    ["F_POWER", "수배전·발전설비"], ["F_ROOFP", "옥상광장"], ["F_SMOKE", "배연창(배연설비)"], ["F_RWALL", "옹벽·석축"], ["F_SLOPE", "사면·절개지"], ["F_FENCE", "담장"], ["F_INTER", "실내건축 적용 대상"], ["F_DRAW", "사용승인도면 보유 (점검자)"]];
+    ["F_POWER", "수배전·발전설비"], ["F_ROOFP", "옥상광장"], ["F_SMOKE", "배연창(배연설비)"], ["F_RWALL", "옹벽·석축"], ["F_SLOPE", "사면·절개지"], ["F_FENCE", "담장"], ["F_INTER", "실내건축 적용 대상"], ["F_DRAW", "사용승인도면 보유 (점검자)"], ["F_FLATSLAB", "무량판 구조 (구청 통보서 체크값)"]];   /* F_FLATSLAB: 현장앱 답변서 11장 (2026-12-16) */
   var PRE_BASE = ["사용승인일", "건축허가일", "착공일", "직접입력"];
   /* 12/14에 잠깐 쓴 예전 키 → 새 키 (읽을 때만 바꿔 보여 줌, 저장은 새 키로) */
   var PRE_OLD = { mainUse: "B_USE", etcUse: "B_USE2", zone: "B_ZONE", district: "B_DIST", strct: "B_STRUCT", platArea: "B_SITE", archArea: "B_BA", bcRat: "B_BCR", vlRat: "B_FAR", up: "B_FUP", down: "B_FDN", height: "B_HGT", hh: "B_HH",
@@ -1448,7 +1448,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       (ctOf(p) === "생략" && p.structAdd && !String(q.B_EXLAW || "").trim() ? '<p class="note wide" style="color:#B54708">※ 구조안전 추가옵션(20년 경과 최초 점검)인데 계약서 구조안전이 생략입니다. 해당 연도 타법 안전점검 근거가 없으면 √로 바꾸세요.</p>' : "") + "</div></section>";
     h += '<section class="card o8"><h2>② 적용 기준일 <small>사전검토 판정에 쓰는 날짜</small></h2><div class="ff">' + fld("기준일 선택", selc("p", p.id, "pre.BASE_SEL", q.BASE_SEL || "사용승인일", PRE_BASE)) +
       (q.BASE_SEL === "직접입력" ? fld("직접입력 기준일", I("pre.BASE_MANUAL", q.BASE_MANUAL, { t: "date" })) : "") + fldd("적용 기준일", '<div class="ro">' + (bd ? esc(bd) : '<span class="ph">날짜 없음</span>') + "</div>") + "</div></section>";
-    h += '<section class="card o8"><h2>③ 인증 · 설비 현황 <small>예 / 아니오 (확인 전은 모름)</small></h2><div class="ff ff3">' + PRE_YN.map(function (a) { var e = EST.yn[a[0]], en = EST.no[a[0]]; return fld(a[1], yn(a[0]) + (e ? '<div class="note est">' + (a[0] === "F_DRAW" ? "자료 확인: " : "법정 대상 추정: ") + esc(e) + "</div>" : en ? '<div class="note est">추정 → 아니오: ' + esc(en) + "</div>" : "")); }).join("") + "</div>" +
+    h += '<section class="card o8"><h2>③ 인증 · 설비 현황 <small>예 / 아니오 (확인 전은 모름)</small></h2><div class="ff ff3">' + PRE_YN.map(function (a) { var e = EST.yn[a[0]], en = EST.no[a[0]]; return fld(a[1], yn(a[0]) + (e ? '<div class="note est">' + (a[0] === "F_DRAW" ? "자료 확인: " : "법정 대상 추정: ") + esc(e) + "</div>" : en ? '<div class="note est">추정 → 아니오: ' + esc(en) + "</div>" : "") + (a[0] === "F_FLATSLAB" ? '<div class="note">예 → 현장앱에 무량판 구조강화점검 육안 5항목 추가 (사용승인 5년 이내면 장비조사 3항목도)</div>' : "")); }).join("") + "</div>" +
       (EST.notes.length ? estNotesHTML(EST.notes) : "") +
       (Object.keys(EST.yn).length || Object.keys(EST.no).length ? '<div class="bar" style="margin:8px 0 0"><button type="button" class="btn" data-act="est-apply">추정값을 「모름」 칸에 넣기</button><span class="note">설치 대상 = 실제 설치 여부와 다를 수 있으니 현장에서 확인</span></div>' : "") +
       '<p class="note" style="margin-top:8px">공개공지·옥상조경은 위 면적을 넣으면 따라 바뀝니다(0 → 아니오, 0 초과 → 예). 인증·내진은 대장 불러오기 때 채워집니다.</p></section>';
