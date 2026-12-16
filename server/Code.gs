@@ -16,7 +16,7 @@ function doPost(e) {
   let out;
   try {
     const q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const fns = { requestCode: requestCode, verifyCode: verifyCode, list: list, write: write, savePdf: savePdf, bldInfo: bldInfo };
+    const fns = { requestCode: requestCode, verifyCode: verifyCode, list: list, write: write, savePdf: savePdf, bldInfo: bldInfo, aerial: aerial };
     if (!Object.prototype.hasOwnProperty.call(fns, q.fn)) throw new Error('허용되지 않은 요청');
     out = fns[q.fn].apply(null, Array.isArray(q.args) ? q.args.slice(0, 4) : []);
   } catch (err) { out = { ok: false, code: 'error', msg: '요청을 처리하지 못했습니다: ' + err.message }; }
@@ -509,10 +509,54 @@ function testSafety() {
   picks.forEach(function (pc) { ['getBuildSafetyInfoSearch_4', 'getFmsfcltySafetyInfoSearch_4'].forEach(function (op) { Logger.log(pc[0] + ' ' + pc[2] + ' (' + pc[1] + ') · ' + op + ' → ' + raw(B + op + '?serviceKey=' + k + '&resultType=json&pageNo=1&numOfRows=5&fclts_cd=' + encodeURIComponent(pc[1])).slice(0, 700)); }); });
 }
 
+// ---- 항공사진 (브이월드 항공영상 WMTS) : 대지 경계 + 주변 타일 → 화면 표시용 (저장 안 함) ----
+function aerial(token, pk, jibuns) {
+  const a = auth_(token); if (!a.ok) return a;
+  return aerialCore_(pk, jibuns);
+}
+function aerialCore_(pk, jibuns) {
+  const key = String(P.getProperty('VWORLD_KEY') || '').trim(); if (!key) return { ok: false, msg: '서버에 브이월드 키(VWORLD_KEY)가 없습니다.' };
+  const dom = String(P.getProperty('VWORLD_DOMAIN') || 'https://inseon10342-alt.github.io').trim();
+  const d = String(pk || '').replace(/\D/g, ''); if (d.length !== 19) return { ok: false, msg: '고유번호는 숫자 19자리입니다.' };
+  const pre = d.slice(0, 10), lots = [d.slice(11, 15) + d.slice(15, 19)];
+  (jibuns || []).forEach(function (j) { const m = String(j).match(/(\d+)(?:-(\d+))?/); if (m) lots.push(('0000' + m[1]).slice(-4) + ('0000' + (m[2] || '0')).slice(-4)); });
+  const rings = []; let err = '';
+  lots.filter(function (v, i, A) { return A.indexOf(v) === i; }).slice(0, 8).forEach(function (bj, i) {
+    ['1', '2'].some(function (sp) { const r = vwData_('LP_PA_CBND_BUBUN', '&attrFilter=' + encodeURIComponent('pnu:=:' + pre + sp + bj), 'EPSG:4326');
+      if (r.err) { err = r.err; return true; } const f = r.feats[0]; if (!f) return false;
+      polysOf_(f.geometry).forEach(function (poly) { rings.push({ main: i === 0, pts: poly[0] }); }); return true; }); });
+  if (!rings.length) return { ok: false, msg: '지적도에서 대지 경계를 찾지 못했습니다.' + (err ? ' (' + err.slice(0, 120) + ')' : '') };
+  const px = function (lon, lat, z) { const n = 256 * Math.pow(2, z), s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
+  let z = 19, bb, x0, y0, x1, y1;
+  for (; z >= 16; z--) {
+    bb = [Infinity, Infinity, -Infinity, -Infinity];
+    rings.forEach(function (r) { r.pts.forEach(function (c) { const q = px(c[0], c[1], z); bb = [Math.min(bb[0], q[0]), Math.min(bb[1], q[1]), Math.max(bb[2], q[0]), Math.max(bb[3], q[1])]; }); });
+    const m = 70; x0 = Math.floor((bb[0] - m) / 256); y0 = Math.floor((bb[1] - m) / 256); x1 = Math.floor((bb[2] + m) / 256); y1 = Math.floor((bb[3] + m) / 256);
+    if (x1 - x0 < 4 && y1 - y0 < 4) break;
+  }
+  if (y1 === y0) { if (((bb[1] + bb[3]) / 2) % 256 < 128) y0--; else y1++; }   /* 최소 2×2 (위아래·좌우 여유) */
+  if (x1 === x0) { if (((bb[0] + bb[2]) / 2) % 256 < 128) x0--; else x1++; }
+  const req = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) req.push({ url: 'https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(key) + '/Satellite/' + z + '/' + y + '/' + x + '.jpeg', headers: { Referer: dom + '/' }, muteHttpExceptions: true });
+  let res; try { res = UrlFetchApp.fetchAll(req); } catch (e) { return { ok: false, msg: '항공영상 연결 실패' }; }
+  let bad = '';
+  const tiles = res.map(function (r) { const c = r.getResponseCode(), b = r.getBlob(), t = String(b.getContentType() || '');
+    if (c === 200 && /^image\//.test(t)) return 'data:' + t + ';base64,' + Utilities.base64Encode(b.getBytes());
+    if (!bad) bad = c + ' ' + String(r.getContentText() || '').replace(/\s+/g, ' ').slice(0, 120); return null; });
+  if (!tiles.some(Boolean)) return { ok: false, msg: '항공영상을 받지 못했습니다. (' + bad + ')' };
+  const ox = x0 * 256, oy = y0 * 256, cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, n = 256 * Math.pow(2, z);
+  const lng = cx / n * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * cy / n))) * 180 / Math.PI;
+  return { ok: true, z: z, cols: x1 - x0 + 1, rows: y1 - y0 + 1, tiles: tiles, lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6,
+    rings: rings.map(function (r) { return { main: r.main, pts: r.pts.map(function (c) { const q = px(c[0], c[1], z); return [Math.round((q[0] - ox) * 10) / 10, Math.round((q[1] - oy) * 10) / 10]; }) }; }), missing: tiles.filter(function (t) { return !t; }).length };
+}
+// 편집기에서 실행: 항공사진 확인 (센타프라자) → 로그 전달
+function testAerial() {
+  const r = aerialCore_('1153011100-3-02770009', ['277-10', '277-11']);
+  Logger.log(r.ok ? '항공사진 OK · 줌 ' + r.z + ' · 타일 ' + r.cols + '×' + r.rows + ' (실패 ' + r.missing + ') · 경계 ' + r.rings.length + '개 · 좌표 ' + r.lat + ',' + r.lng : JSON.stringify(r));
+}
 // 연속지적도(브이월드 2D 데이터 LP_PA_CBND_BUBUN) 확인용: 대지와 맞닿은 도로 필지 + 접한 길이(지적도 기준)
-function vwData_(layer, extra) {
+function vwData_(layer, extra, crs) {
   const key = String(P.getProperty('VWORLD_KEY') || '').trim(), dom = String(P.getProperty('VWORLD_DOMAIN') || 'https://inseon10342-alt.github.io').trim();
-  let txt = ''; try { txt = UrlFetchApp.fetch('https://api.vworld.kr/req/data?service=data&request=GetFeature&version=2.0&format=json&geometry=true&attribute=true&crs=EPSG:5186&size=100&page=1&data=' + layer + '&key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(dom) + extra, { muteHttpExceptions: true }).getContentText(); } catch (e) { return { err: '연결 실패' }; }
+  let txt = ''; try { txt = UrlFetchApp.fetch('https://api.vworld.kr/req/data?service=data&request=GetFeature&version=2.0&format=json&geometry=true&attribute=true&crs=' + (crs || 'EPSG:5186') + '&size=100&page=1&data=' + layer + '&key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(dom) + extra, { muteHttpExceptions: true }).getContentText(); } catch (e) { return { err: '연결 실패' }; }
   let j = null; try { j = JSON.parse(txt); } catch (e) { return { err: txt.replace(/\s+/g, ' ').slice(0, 200) }; }
   const r = j.response || {}; if (r.status && r.status !== 'OK') return { err: r.status + ' ' + JSON.stringify(r.error || r).slice(0, 200), raw: txt.slice(0, 300) };
   return { feats: (((r.result || {}).featureCollection || {}).features) || [], raw: txt.slice(0, 300) };
