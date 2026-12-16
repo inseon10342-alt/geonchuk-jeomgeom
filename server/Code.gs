@@ -208,6 +208,12 @@ function bldInfo(token, pk) {
   return bldInfoCore_(pk);
 }
 // 편집기에서 실행: 권한 허용 + 인증키 확인 (센타프라자 고유번호로 시험 조회 · 받은 항목 이름도 함께 표시)
+// 오수정화시설(대장) 확인용: 실행 → 로그 전달 (키 값은 찍지 않음)
+function testWclf() {
+  const r = bldInfoCore_('1153011100-3-02770009');
+  if (!r.ok) { Logger.log(JSON.stringify(r)); return; }
+  Logger.log('오수정화시설 ' + (r.wclf ? r.wclf.length + '건: ' + JSON.stringify(r.wclf) : '조회 실패') + ' · 경고: ' + (r.warn.filter(function (w) { return /오수/.test(w); }).join(', ') || '없음'));
+}
 function testBld() {
   const r = bldInfoCore_('1153011100-3-02770009');
   if (!r.ok) { Logger.log(JSON.stringify(r)); return; }
@@ -431,6 +437,9 @@ function bldInfoCore_(pk) {
       (bs.items || []).filter(function (r) { return !pk0 || String(r.mgmBldrgstPk) === pk0 || String(r.mgmUpBldrgstPk) === pk0; }).forEach(function (r) {
         const n = String(r.bldNm || '').trim(); if (n) cnt[n] = (cnt[n] || 0) + 1; if (!road) road = String(r.newPlatPlc || '').trim(); });
       const bname = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0] || '';
+      // 오수정화시설(대장): 정화조 형식·용량 → 정화조청소 확인증 요청 여부 참고
+      const wc = bldFetch_(url(base, 'getBrWclfInfo', plat, 50)), wcAll = wc.items || [], wcMine = wcAll.filter(function (r) { return !pk0 || String(r.mgmBldrgstPk) === pk0; });
+      const wclf = wc.msg ? null : (wcMine.length ? wcMine : wcAll).map(function (r) { return { mode: String(r.modeCdNm || '').trim(), etc: String(r.etcMode || '').trim(), psper: Number(r.capaPsper) || 0, lube: Number(r.capaLube) || 0 }; }).filter(function (r) { return r.mode || r.etc || r.psper || r.lube; });
       // 건축인허가: 기본개요(신축·증축·용도변경 등) + 대수선 → 변동 이력
       const pmsUrl = function (op) { return 'https://apis.data.go.kr/1613000/ArchPmsHubService/' + op + '?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&platGbCd=' + plat + '&bun=' + q.bun + '&ji=' + q.ji + '&_type=json&numOfRows=100&pageNo=1'; };
       const pa = bldFetch_(pmsUrl('getApBasisOulnInfo')), pi = bldFetch_(pmsUrl('getApImprprInfo')), hd = bldFetch_(pmsUrl('getApHdcrMgmRgstInfo'));
@@ -459,8 +468,8 @@ function bldInfoCore_(pk) {
       atch.forEach(function (a, i) { if (!Number(a.area) && la[atchPnus[i]]) { a.area = la[atchPnus[i]]; a.areaSrc = 'cad'; } });
       if (land.data && !Number(land.data.area) && la[pnuOf_(q, plat)]) { land.data.area = la[pnuOf_(q, plat)]; land.data.areaSrc = 'cad'; }
       if (!land.data && la[pnuOf_(q, plat)]) land = { data: { area: la[pnuOf_(q, plat)], areaSrc: 'cad', road: '', jimok: '' }, msg: land.msg };
-      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, elev: ev.rows, apt: ap.data, blcm: bh.rows, draw: bd.rows, safety: sf.data, cad: cr.data, energy: en.data, 
-        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : '', bh.msg ? '생애이력: ' + bh.msg : '', bd.msg ? '도면: ' + bd.msg : '', sf.msg ? '안전정보: ' + sf.msg : '', cr.msg || '', en.msg ? '건물에너지: ' + en.msg : ''].filter(String) };
+      return { ok: true, items: items, jijigu: jj.items || [], flr: fl.items || [], hist: hist, bname: bname, road: road, pms: pms, hdcr: hdcr, land: land.data, landUse: lu.data, atch: aj.msg ? null : atch, wclf: wclf, elev: ev.rows, apt: ap.data, blcm: bh.rows, draw: bd.rows, safety: sf.data, cad: cr.data, energy: en.data, 
+        warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', wc.msg ? '오수정화시설: ' + wc.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : '', bh.msg ? '생애이력: ' + bh.msg : '', bd.msg ? '도면: ' + bd.msg : '', sf.msg ? '안전정보: ' + sf.msg : '', cr.msg || '', en.msg ? '건물에너지: ' + en.msg : ''].filter(String) };
     }
   }
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
