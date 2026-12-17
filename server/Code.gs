@@ -225,7 +225,12 @@ function testBld() {
   Logger.log('정기점검 이력 ' + (r.hist ? r.hist.length + '건: ' + JSON.stringify(r.hist.slice(0, 5)) : '조회 실패') + (r.warn.length ? ' · 경고: ' + r.warn.join(', ') : ''));
   Logger.log('건물명 ' + r.bname + ' · 도로명 ' + r.road + ' · 인허가 이력 ' + (r.pms ? r.pms.length + '건: ' + JSON.stringify(r.pms) : '조회 실패') + ' · 공작물 ' + (r.hdcr ? r.hdcr.length + '건' : '조회 실패'));
 }
-function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg}
+function bldFetch_(url) {   // 공공데이터포털 응답 → {items|msg} — 연결실패·타임아웃은 1.5초 뒤 한 번 더 (2026-12-17)
+  const r1 = bldFetchOnce_(url);
+  if (r1.msg && /연결실패|연결하지 못|TIMEOUT|SERVICE_?ERROR|HTTP 5/i.test(r1.msg)) { Utilities.sleep(1500); return bldFetchOnce_(url); }
+  return r1;
+}
+function bldFetchOnce_(url) {
   let res;
   try { res = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); } catch (e) { return { msg: '조회 서버에 연결하지 못했습니다.' }; }
   const txt = res.getContentText('UTF-8');
@@ -474,7 +479,7 @@ function bldInfoCore_(pk) {
   }
   const hint = /LIMITED|EXCEEDS|한도/i.test(lastMsg) ? ' → 오늘 호출 한도를 넘었습니다. 내일 다시 하거나 공공데이터포털에서 운영계정(한도 늘리기)을 신청하세요.'
     : /NOT_REGISTERED|등록되지 않은|SERVICE_ACCESS_DENIED|ACCESS_DENIED/i.test(lastMsg) ? ' → 인증키 또는 건축HUB 활용신청 상태를 확인하세요.'
-    : /연결하지 못|HTTP 5|TIMEOUT|SERVICE ERROR|SERVICE_ERROR/i.test(lastMsg) ? ' → 공공데이터포털 일시 장애일 수 있습니다. 잠시 뒤 다시 누르세요.' : '';
+    : /연결실패|연결하지 못|HTTP 5|TIMEOUT|SERVICE ERROR|SERVICE_ERROR/i.test(lastMsg) ? ' → 건축HUB(국토부) 서버 쪽 일시 장애입니다. 한 번 더 시도했는데도 안 됐습니다. 10~30분 뒤 다시 누르세요.' : '';
   return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다 (건축HUB): ' + lastMsg + hint : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
 }
 
