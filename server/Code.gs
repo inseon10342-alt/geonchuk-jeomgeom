@@ -413,7 +413,7 @@ function bldInfoCore_(pk) {
   if (d.length !== 19) return { ok: false, msg: '고유번호는 숫자 19자리입니다. 예: 1153011100-3-02770009' };
   const q = { sigunguCd: d.slice(0, 5), bjdongCd: d.slice(5, 10), bun: d.slice(11, 15), ji: d.slice(15, 19) };
   const k = key.indexOf('%') >= 0 ? key : encodeURIComponent(key);
-  const bases = ['https://apis.data.go.kr/1613000/BldRgstHubService/', 'https://apis.data.go.kr/1613000/BldRgstService_v2/'];
+  const bases = ['https://apis.data.go.kr/1613000/BldRgstHubService/'];   // 예전 BldRgstService_v2는 폐기됨 — 넣으면 건축HUB의 진짜 오류가 「폐기됨」 문구에 가려짐 (2026-12-17)
   const url = function (base, op, plat, rows) { return base + op + '?serviceKey=' + k + '&sigunguCd=' + q.sigunguCd + '&bjdongCd=' + q.bjdongCd + '&platGbCd=' + plat + '&bun=' + q.bun + '&ji=' + q.ji + '&_type=json&numOfRows=' + rows + '&pageNo=1'; };
   let lastMsg = '';
   for (const base of bases) {
@@ -472,7 +472,10 @@ function bldInfoCore_(pk) {
         warn: [jj.msg ? '지역지구: ' + jj.msg : '', fl.msg ? '층별개요: ' + fl.msg : '', wc.msg ? '오수정화시설: ' + wc.msg : '', hs.msg ? '정기점검이력: ' + hs.msg : '', pa.msg ? '건축인허가: ' + pa.msg : '', land.msg ? '토지특성: ' + land.msg : '', lu.msg ? '토지이용계획: ' + lu.msg : '', ev.msg ? '승강기: ' + ev.msg : '', ap.msg ? '공동주택: ' + ap.msg : '', bh.msg ? '생애이력: ' + bh.msg : '', bd.msg ? '도면: ' + bd.msg : '', sf.msg ? '안전정보: ' + sf.msg : '', cr.msg || '', en.msg ? '건물에너지: ' + en.msg : ''].filter(String) };
     }
   }
-  return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다: ' + lastMsg : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
+  const hint = /LIMITED|EXCEEDS|한도/i.test(lastMsg) ? ' → 오늘 호출 한도를 넘었습니다. 내일 다시 하거나 공공데이터포털에서 운영계정(한도 늘리기)을 신청하세요.'
+    : /NOT_REGISTERED|등록되지 않은|SERVICE_ACCESS_DENIED|ACCESS_DENIED/i.test(lastMsg) ? ' → 인증키 또는 건축HUB 활용신청 상태를 확인하세요.'
+    : /연결하지 못|HTTP 5|TIMEOUT|SERVICE ERROR|SERVICE_ERROR/i.test(lastMsg) ? ' → 공공데이터포털 일시 장애일 수 있습니다. 잠시 뒤 다시 누르세요.' : '';
+  return { ok: false, msg: lastMsg ? '대장을 불러오지 못했습니다 (건축HUB): ' + lastMsg + hint : '해당 고유번호의 표제부를 찾지 못했습니다. 번호를 확인하세요.' };
 }
 
 // 공동주택(K-apt) API 확인용: 실행 → 로그 전달 (키 값은 찍지 않음)
