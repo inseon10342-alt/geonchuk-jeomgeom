@@ -1063,10 +1063,10 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
   function hhNum(v) { var m = String(v == null ? "" : v).match(/\d+/g); return m ? String(Math.max.apply(null, m.map(Number))) : ""; }
   function ymd(v) { v = String(v == null ? "" : v).trim(); return /^\d{8}$/.test(v) ? v.slice(0, 4) + "-" + v.slice(4, 6) + "-" + v.slice(6, 8) : ""; }
   function nz(v) { var n = Number(v); return v === "" || v == null || isNaN(n) ? "" : String(n); }
-  function chgDateOf(txt) {   /* 대장 변동사항에서 최근 증축·용도변경·대수선 날짜 */
-    var best = "";
+  function chgDateOf(txt, withUse) {   /* 대장 변동사항에서 최근 증축·개축·재축·대수선 날짜 (용도변경은 호실 단위가 많아 자동 제외 — 2026-12-17, 해설서: 허가·사용승인 기준) */
+    var best = "", re = withUse ? /증축|개축|재축|대수선|용도\s*변경/ : /증축|개축|재축|대수선/;
     String(txt || "").split(/\n|(?=\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2})/).forEach(function (ln) {
-      if (!/증축|용도\s*변경|대수선/.test(ln)) return;
+      if (!re.test(ln)) return;
       var m = ln.match(/(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/); if (!m) return;
       var d = m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2); if (d > best) best = d;
     });
@@ -1437,7 +1437,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
       PRE_A.map(function (a) { return fld(a[1], I("pre." + a[0], q[a[0]], { t: a[3] || "text" }), a[2] || ""); }).join("") + fld("내진설계 적용 여부", yn("B_SEIS") + (EST.yn.B_SEIS || EST.no.B_SEIS ? '<div class="note est">' + (EST.yn.B_SEIS ? "법정 대상 추정: " + esc(EST.yn.B_SEIS) : "추정 → 아니오: " + esc(EST.no.B_SEIS)) + "</div>" : "")) + elevHTML(p, q) + wclfHTML(p) + aptHTML(p) + energyHTML(p) + (p.park ? fldd("주차대수 (대장)", '<div class="ro">자주식 ' + p.park.auto + "대 · 기계식 " + p.park.mech + "대" + (p.park.mech ? ' <span class="note" style="color:#B54708">기계식주차장 → 주차장법 정기검사 대상</span>' : "") + "</div>") : "") +
       fldd("층별 용도 (대장 건축물현황)", txa("p", p.id, "pre.B_FLOORUSE", q.B_FLOORUSE, "대장 불러오기 시 자동 입력 · 쉼표로 구분"), "wide") +
       fldd("변동사항 (대장 「변동내용 및 원인」 붙여넣기)", txa("p", p.id, "pre.B_CHANGES", q.B_CHANGES, "대장 변동사항을 그대로 붙여넣으면 증축·용도변경·대수선 날짜를 찾습니다"), "wide") +
-      fld("증축·용도변경 기준일 <small class=\"note\">변동사항에서 자동 · 고칠 수 있음</small>", I("pre.B_D_CHANGE", q.B_D_CHANGE, { t: "date" })) + "</div></section>";
+      fld("증축·용도변경 기준일 <small class=\"note\">증축·대수선만 자동 · 용도변경은 필요할 때 직접 입력</small>", I("pre.B_D_CHANGE", q.B_D_CHANGE, { t: "date" })) + "</div></section>";
     h += chkHTML(p);
     h += '<section class="card o8"><h2>①-2 현장 비교용 기준값 <small>대장 ※항목 · 사용승인도서 · 현장</small></h2><div class="ff">' + landHTML(p) +
       PRE_B.map(function (a) { return fld(a[1] + (a[2] ? ' <small class="note">' + a[2] + "</small>" : ""), I("pre." + a[0], q[a[0]], { t: a[3] })); }).join("") +
@@ -1885,6 +1885,8 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (a === "bld-apply") { var ap = get("p", S.sel); if (!S.bldRes || !S.bldRes.items) return; var pt2 = bldPatch(S.bldRes.items[S.bldRes.sel || 0], ap), y2 = yearsOf(Object.assign({}, ap, pt2)), msg = "대장 값을 입력했습니다. 용역비가 다시 계산됩니다.", sMsg = "";
       var px = prePatch(S.bldRes, S.bldRes.items[S.bldRes.sel || 0]), q0 = pre(ap), pl = pmsLines(S.bldRes);
       if (pl.length && !String(q0.B_CHANGES || "").trim()) { px.B_CHANGES = pl.join("\n"); if (!q0.B_D_CHANGE) { var cd = chgDateOf(px.B_CHANGES); if (cd) px.B_D_CHANGE = cd; } }   /* 변동사항이 비어 있을 때만 인허가 이력으로 채움 */
+      var chT = px.B_CHANGES || q0.B_CHANGES || "", oldAuto = chgDateOf(chT, true), newAuto = chgDateOf(chT);
+      if (q0.B_D_CHANGE && q0.B_D_CHANGE === oldAuto && oldAuto !== newAuto) { px.B_D_CHANGE = newAuto; sMsg += " · 기준일: 용도변경 날짜(" + oldAuto + ")는 자동에서 제외 → " + (newAuto || "비움 (사용승인 기준)"); }   /* 예전 자동값(용도변경 포함)만 새 규칙으로 */
       if (Array.isArray(S.bldRes.hdcr)) pt2.hdcr = S.bldRes.hdcr;
       if (S.bldRes.land) pt2.land = S.bldRes.land;
       if (Array.isArray(S.bldRes.landUse)) pt2.landUse = S.bldRes.landUse;
@@ -1957,7 +1959,7 @@ window.QPOS={"a":{"B10":[364.7,267.0,21.1,"c",14.7,1],"B12":[364.7,311.0,21.1,"c
     if (!t.dataset || !t.dataset.c || t.dataset.t === "date" || t.dataset.t === "sel" || t.type === "checkbox") return;
     edit(t.dataset.c, t.dataset.id, setPath({}, t.dataset.f, fieldVal(t)), 600);
     if (t.dataset.c === "p" && (t.dataset.f === "pre.B_OPENAREA" || t.dataset.f === "pre.B_ROOFAREA")) { var av = num(fieldVal(t)); edit("p", t.dataset.id, setPath({}, t.dataset.f === "pre.B_OPENAREA" ? "pre.F_OPEN" : "pre.F_ROOFG", av == null ? "" : av > 0 ? "예" : "아니오"), 600); PEND = true; settle(); }
-    if (t.dataset.c === "p" && t.dataset.f === "pre.B_CHANGES") { var cd = chgDateOf(t.value); edit("p", t.dataset.id, { pre: { B_D_CHANGE: cd } }, 600); var ce = document.getElementById(idf("p", t.dataset.id, "pre.B_D_CHANGE")); if (ce) ce.value = cd; }
+    if (t.dataset.c === "p" && t.dataset.f === "pre.B_CHANGES") { var cd = chgDateOf(t.value); if (!cd) return; edit("p", t.dataset.id, { pre: { B_D_CHANGE: cd } }, 600); var ce = document.getElementById(idf("p", t.dataset.id, "pre.B_D_CHANGE")); if (ce) ce.value = cd; }
     if (t.dataset.c === "p" && t.dataset.f === "name") { var dt = document.getElementById("dtitle"); if (dt) dt.textContent = t.value || "용역명"; }
     if (t.dataset.c === "p" && (t.dataset.f === "area" || t.dataset.f === "feeIncl")) { PEND = true; settle(); }
   });
